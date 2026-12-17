@@ -178,8 +178,8 @@ This does not affect the viewer, which always opens the original embedded DXF.
 
 ## Getting started
 
-Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.js](https://nodejs.org) (developed with
-Node 24).
+Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download) (LTS) and a supported [Node.js](https://nodejs.org)
+LTS release: 22.22.3+, 24.15+ or 26 (the range Angular 22.3 accepts; developed with Node 24).
 
 ```powershell
 git clone https://github.com/omersahin3/dxf-workbench.git

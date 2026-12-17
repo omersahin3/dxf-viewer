@@ -22,7 +22,7 @@ public sealed class ServiceTests : IAsyncLifetime
     private ProjectService _projects = null!;
     private MarkupService _markups = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _connection.OpenAsync();
         _store = new LocalFileStore(_storeRoot);
@@ -33,7 +33,7 @@ public sealed class ServiceTests : IAsyncLifetime
         _markups = new MarkupService(_db, new LocalUser("Test Kullanıcısı"), _clock);
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await _db.DisposeAsync();
         await _connection.DisposeAsync();
@@ -81,12 +81,12 @@ public sealed class ServiceTests : IAsyncLifetime
         // Güncel sürüm silinince bir öncekisi güncel olur; eski sürümün silinmesi güncel sürümü değiştirmez.
         var note = await _markups.AddAsync(v3.Id, new MarkupInput(1, 2, 1, "Kot eksik"));
         await _files.DeleteAsync(v3.Id);
-        Assert.False(await _db.Markups.AnyAsync(m => m.Id == note.Id));
+        Assert.False(await _db.Markups.AnyAsync(m => m.Id == note.Id, TestContext.Current.CancellationToken));
         _db.ChangeTracker.Clear();
-        Assert.True((await _db.Files.SingleAsync(f => f.Id == v2.Id)).IsCurrent);
+        Assert.True((await _db.Files.SingleAsync(f => f.Id == v2.Id, TestContext.Current.CancellationToken)).IsCurrent);
         await _files.DeleteAsync(v1.Id);
         _db.ChangeTracker.Clear();
-        Assert.True((await _db.Files.SingleAsync(f => f.Id == v2.Id)).IsCurrent);
+        Assert.True((await _db.Files.SingleAsync(f => f.Id == v2.Id, TestContext.Current.CancellationToken)).IsCurrent);
         // Yeni yükleme silinmiş sürümlerden sonra numaralanır.
         Assert.Equal(3, (await Upload(p.Id, "VAZ-01-R3.dxf", SampleFiles.Dxf(Plan))).Version);
         await Assert.ThrowsAsync<NotFoundException>(() => _files.DeleteAsync(v3.Id));
@@ -204,7 +204,7 @@ public sealed class ServiceTests : IAsyncLifetime
         var before = StoredFiles().Count;
         await _projects.DeleteAsync(a.Id);
         Assert.Equal(["B"], (await _projects.ListAsync()).Select(x => x.Name));
-        Assert.False(await _db.Markups.AnyAsync());
+        Assert.False(await _db.Markups.AnyAsync(TestContext.Current.CancellationToken));
         Assert.Equal(before - 1, StoredFiles().Count);
         await Assert.ThrowsAsync<NotFoundException>(() => _projects.GetAsync(a.Id));
         await Assert.ThrowsAsync<NotFoundException>(() => _files.ListAsync(a.Id));
@@ -277,14 +277,14 @@ public sealed class ServiceTests : IAsyncLifetime
             }
         )
         {
-            await _db.Database.ExecuteSqlRawAsync(sql);
+            await _db.Database.ExecuteSqlRawAsync(sql, TestContext.Current.CancellationToken);
         }
 
         var added = await DatabaseInitializer.AddMissingColumnsAsync(_db);
         Assert.Equal(["Files.EmbeddedDxfKey", "Markups.Color", "Markups.Space"], added.Order());
         _db.ChangeTracker.Clear();
-        Assert.Equal("MIM-01.pdf", (await _db.Files.SingleAsync()).FileName);
-        var note = await _db.Markups.SingleAsync();
+        Assert.Equal("MIM-01.pdf", (await _db.Files.SingleAsync(TestContext.Current.CancellationToken)).FileName);
+        var note = await _db.Markups.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(("Not", (string?)null), (note.Text, note.Space));
         Assert.Empty(await DatabaseInitializer.AddMissingColumnsAsync(_db));
     }

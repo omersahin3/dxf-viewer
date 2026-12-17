@@ -102,7 +102,7 @@ public sealed class CacheTests : IDisposable
         var root = _root.Replace('\\', '/');
         Directory.CreateDirectory(Path.Combine(_root, "dxf"));
         var old = Path.Combine(_root, "dxf", $"{Sha}.v1.dxfc");
-        await File.WriteAllBytesAsync(old, [1, 2, 3]);
+        await File.WriteAllBytesAsync(old, [1, 2, 3], TestContext.Current.CancellationToken);
         var cache = new DxfCache(NullLogger<DxfCache>.Instance, root);
         await cache.GetAsync(1, Sha, () => new MemoryStream(MixedDxf));
         await WaitUntil(() => !File.Exists(old));
@@ -154,7 +154,8 @@ public sealed class CacheTests : IDisposable
             var embedded = await store.SaveAsync(
                 new MemoryStream(SampleFiles.Dxf(new DxfSampleOptions { BuildingWidth = 11 })),
                 "test",
-                ".dxf"
+                ".dxf",
+                TestContext.Current.CancellationToken
             );
             project.EmbeddedDxfKey = embedded.Key;
             project.EmbeddedDxfSha256 = embedded.Sha256;
