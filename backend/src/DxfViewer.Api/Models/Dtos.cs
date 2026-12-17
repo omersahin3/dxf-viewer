@@ -12,7 +12,8 @@ public sealed record FileDto(
     long Size,
     string Sha256,
     string UploadedBy,
-    DateTime UploadedAt)
+    DateTime UploadedAt
+)
 {
     /// <summary>DXF çizimi olan dosyalarda görüntüleme için hazırlık durumu (arka planda ayrıştırma); diğer dosyalarda boş.</summary>
     public DxfReadiness? ViewerReadiness { get; init; }
@@ -32,4 +33,11 @@ public sealed record FileDto(
 public sealed record UploadResult(int Id, string FileName, int Version, string Discipline, string? Warning);
 
 /// <summary>DXF çiziminin görüntüleme için hazırlık durumu (arka planda ayrıştırma).</summary>
-public enum DxfReadiness { None, Queued, Preparing, Ready, Error }
+public enum DxfReadiness
+{
+    None,
+    Queued,
+    Preparing,
+    Ready,
+    Error,
+}

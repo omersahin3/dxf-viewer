@@ -1,8 +1,26 @@
-tr.old td { opacity: 0.6; }
-.drop-zone {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px 16px; text-align: center;
-  border: 2px dashed var(--line-strong); border-radius: 10px; background: var(--panel); cursor: pointer;
-  transition: background 0.12s, border-color 0.12s;
+tr.old td {
+  opacity: 0.6;
 }
-.drop-zone:hover, .drop-zone.drag-over { border-color: var(--brand); background: var(--brand-soft); }
-.drop-zone .small { max-width: 720px; }
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 26px 16px;
+  text-align: center;
+  border: 2px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--panel);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+.drop-zone:hover,
+.drop-zone.drag-over {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.drop-zone .small {
+  max-width: 720px;
+}

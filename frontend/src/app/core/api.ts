@@ -23,9 +23,13 @@ export class Api {
   private readonly http = inject(HttpClient);
   private disciplineCache?: Promise<Discipline[]>;
 
-  private get<T>(url: string, params?: Record<string, string | number | boolean | undefined | null>) {
+  private get<T>(
+    url: string,
+    params?: Record<string, string | number | boolean | undefined | null>,
+  ) {
     let p = new HttpParams();
-    for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== null && v !== '') p = p.set(k, String(v));
+    for (const [k, v] of Object.entries(params ?? {}))
+      if (v !== undefined && v !== null && v !== '') p = p.set(k, String(v));
     return firstValueFrom(this.http.get<T>(url, { params: p }));
   }
   private post<T>(url: string, body: unknown = {}) {
@@ -50,7 +54,8 @@ export class Api {
   // Projeler
   projects = () => this.get<Project[]>('/api/projects');
   project = (id: number) => this.get<Project>(`/api/projects/${id}`);
-  createProject = (name: string) => this.post<{ id: number; name: string }>('/api/projects', { name });
+  createProject = (name: string) =>
+    this.post<{ id: number; name: string }>('/api/projects', { name });
   renameProject = (id: number, name: string) => this.put<Project>(`/api/projects/${id}`, { name });
   deleteProject = (id: number) => this.delete(`/api/projects/${id}`);
 
@@ -62,32 +67,50 @@ export class Api {
     return this.post<UploadResult>(`/api/projects/${projectId}/files`, f);
   }
   deleteFile = (fileId: number) => this.delete(`/api/files/${fileId}`);
-  fileContent = (fileId: number) => firstValueFrom(this.http.get(`/api/files/${fileId}/content`, { responseType: 'blob' }));
+  fileContent = (fileId: number) =>
+    firstValueFrom(this.http.get(`/api/files/${fileId}/content`, { responseType: 'blob' }));
   /** PDF'ten çıkarılan gömülü DXF. */
-  embeddedDxf = (fileId: number) => firstValueFrom(this.http.get(`/api/files/${fileId}/embedded-dxf`, { responseType: 'blob' }));
+  embeddedDxf = (fileId: number) =>
+    firstValueFrom(this.http.get(`/api/files/${fileId}/embedded-dxf`, { responseType: 'blob' }));
   dxf = (fileId: number) => this.get<DxfData>(`/api/files/${fileId}/dxf`);
   /** Büyük çizimlerde görünür alandaki varlıklar; piksel = bir ekran pikselinin çizim birimindeki karşılığı. */
   dxfEntities = (fileId: number, k: DxfBox & { pixel: number }) =>
     this.get<DxfViewResponse>(`/api/files/${fileId}/dxf/entities`, { ...k });
   /** Kağıt alanı düzeninin içeriği (sekme açılınca). */
-  dxfLayout = (fileId: number, index: number) => this.get<DxfLayoutData>(`/api/files/${fileId}/dxf/layouts/${index}`);
+  dxfLayout = (fileId: number, index: number) =>
+    this.get<DxfLayoutData>(`/api/files/${fileId}/dxf/layouts/${index}`);
   /** Çizimdeki SHX yazı tiplerinin kullanılan harfleri. */
   dxfFonts = (fileId: number) => this.get<DxfFonts>(`/api/files/${fileId}/dxf/fonts`);
   /** Tıklanan nesne; tolerans ve konum çizim biriminde (düzen verilmişse kağıt biriminde). Nesne yoksa null. */
-  pickEntity = (fileId: number, k: { x: number; y: number; tolerance: number; hiddenLayers: string[]; layout?: number }) =>
-    this.post<DxfPick | null>(`/api/files/${fileId}/dxf/pick`, k);
+  pickEntity = (
+    fileId: number,
+    k: { x: number; y: number; tolerance: number; hiddenLayers: string[]; layout?: number },
+  ) => this.post<DxfPick | null>(`/api/files/${fileId}/dxf/pick`, k);
   /** İki sürümün farkı; sıra önemsiz, eski sürüm "önce" sayılır. */
-  compare = (fileId: number, otherId: number) => this.get<DxfComparison>(`/api/files/${fileId}/compare/${otherId}`);
+  compare = (fileId: number, otherId: number) =>
+    this.get<DxfComparison>(`/api/files/${fileId}/compare/${otherId}`);
 
   // İşaretlemeler ve notlar
-  markups = (projectId: number, fileId?: number) => this.get<Markup[]>(`/api/projects/${projectId}/markups`, { fileId });
+  markups = (projectId: number, fileId?: number) =>
+    this.get<Markup[]>(`/api/projects/${projectId}/markups`, { fileId });
   addMarkup = (
     fileId: number,
-    g: { x: number; y: number; page: number; space: 'dxf' | 'pdf'; text: string; kind?: MarkupKind; shape?: string; color?: string },
+    g: {
+      x: number;
+      y: number;
+      page: number;
+      space: 'dxf' | 'pdf';
+      text: string;
+      kind?: MarkupKind;
+      shape?: string;
+      color?: string;
+    },
   ) => this.post<Markup>(`/api/files/${fileId}/markups`, g);
-  resolveMarkup = (id: number, isResolved: boolean) => firstValueFrom(this.http.patch<Markup>(`/api/markups/${id}`, { isResolved }));
+  resolveMarkup = (id: number, isResolved: boolean) =>
+    firstValueFrom(this.http.patch<Markup>(`/api/markups/${id}`, { isResolved }));
   /** Nota açıklama; boş metin açıklamayı siler. */
-  respondMarkup = (id: number, text: string) => this.put<Markup>(`/api/markups/${id}/response`, { text });
+  respondMarkup = (id: number, text: string) =>
+    this.put<Markup>(`/api/markups/${id}/response`, { text });
   deleteMarkup = (id: number) => this.delete(`/api/markups/${id}`);
 }
 

@@ -17,7 +17,11 @@ public static class OleData
         header[0] = 0x80;
         header[1] = 0x55;
         double[] corners = [left, top, 0, right, top, 0, right, bottom, 0, left, bottom, 0];
-        for (var i = 0; i < corners.Length; i++) BinaryPrimitives.WriteDoubleLittleEndian(header.AsSpan(2 + 8 * i), corners[i]);
+        for (var i = 0; i < corners.Length; i++)
+        {
+            BinaryPrimitives.WriteDoubleLittleEndian(header.AsSpan(2 + 8 * i), corners[i]);
+        }
+
         return [.. header, .. Cfb(("\u0001CompObj", new byte[40]), ("\u0002OlePres000", Presentation(wmf)))];
     }
 
@@ -26,7 +30,10 @@ public static class OleData
     {
         var s = new List<byte>();
         foreach (var value in new uint[] { 0xFFFFFFFF, 14, 4, 1, 0xFFFFFFFF, 2, 0, 5000, 2500, (uint)wmf.Length })
+        {
             s.AddRange(BitConverter.GetBytes(value));
+        }
+
         return [.. s, .. wmf];
     }
 
@@ -36,8 +43,11 @@ public static class OleData
     /// </summary>
     private static byte[] Cfb(params (string Name, byte[] Data)[] streams)
     {
-        const int Size = 512, Mini = 64, Cutoff = 4096;
-        const uint End = 0xFFFFFFFE, Free = 0xFFFFFFFF;
+        const int Size = 512,
+            Mini = 64,
+            Cutoff = 4096;
+        const uint End = 0xFFFFFFFE,
+            Free = 0xFFFFFFFF;
         var sectors = new List<byte[]> { new byte[Size] };
         var fat = new List<uint> { 0xFFFFFFFD };
         uint Allocate(byte[] bytes)
@@ -63,13 +73,20 @@ public static class OleData
             var count = Math.Max(1, (data.Length + Mini - 1) / Mini);
             miniStream.AddRange(data);
             miniStream.AddRange(new byte[count * Mini - data.Length]);
-            for (var i = 0; i < count; i++) miniFat.Add(i + 1 < count ? first + (uint)i + 1 : End);
+            for (var i = 0; i < count; i++)
+            {
+                miniFat.Add(i + 1 < count ? first + (uint)i + 1 : End);
+            }
+
             entries.Add((name, 2, first, (uint)data.Length));
         }
         var miniStart = Allocate([.. miniStream]);
         var miniFatStart = Allocate([.. miniFat.SelectMany(BitConverter.GetBytes)]);
         foreach (var (name, data) in streams.Where(s => s.Data.Length >= Cutoff))
+        {
             entries.Add((name, 2, Allocate(data), (uint)data.Length));
+        }
+
         entries.Insert(0, ("Root Entry", 5, miniStart, (uint)miniStream.Count));
 
         var directory = new byte[entries.Count * 128];
@@ -89,7 +106,9 @@ public static class OleData
         }
         var directoryStart = Allocate(directory);
         for (var i = 0; i < Size / 4; i++)
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(sectors[0].AsSpan(4 * i), i < fat.Count ? fat[i] : Free);
+        }
 
         var header = new byte[Size];
         byte[] signature = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
@@ -105,25 +124,45 @@ public static class OleData
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(60), miniFatStart);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(64), 1);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(68), End);
-        for (var i = 0; i < 109; i++) BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(76 + 4 * i), i == 0 ? 0 : Free);
+        for (var i = 0; i < 109; i++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(76 + 4 * i), i == 0 ? 0 : Free);
+        }
+
         return [.. header, .. sectors.SelectMany(s => s)];
     }
 
     /// <summary>Türkçe metnin Windows-1254 baytları (WMF yazıları karakter kümesi 162 ile bu kod sayfasındadır).</summary>
-    public static byte[] Cp1254(string text) => [.. text.Select(c => c switch
-    {
-        'ç' => (byte)0xE7, 'Ç' => (byte)0xC7, 'ğ' => (byte)0xF0, 'Ğ' => (byte)0xD0, 'ı' => (byte)0xFD, 'İ' => (byte)0xDD,
-        'ö' => (byte)0xF6, 'Ö' => (byte)0xD6, 'ş' => (byte)0xFE, 'Ş' => (byte)0xDE, 'ü' => (byte)0xFC, 'Ü' => (byte)0xDC,
-        '²' => (byte)0xB2,
-        _ => c < 128 ? (byte)c : (byte)'?'
-    })];
+    public static byte[] Cp1254(string text) =>
+        [
+            .. text.Select(c =>
+                c switch
+                {
+                    'ç' => (byte)0xE7,
+                    'Ç' => (byte)0xC7,
+                    'ğ' => (byte)0xF0,
+                    'Ğ' => (byte)0xD0,
+                    'ı' => (byte)0xFD,
+                    'İ' => (byte)0xDD,
+                    'ö' => (byte)0xF6,
+                    'Ö' => (byte)0xD6,
+                    'ş' => (byte)0xFE,
+                    'Ş' => (byte)0xDE,
+                    'ü' => (byte)0xFC,
+                    'Ü' => (byte)0xDC,
+                    '²' => (byte)0xB2,
+                    _ => c < 128 ? (byte)c : (byte)'?',
+                }
+            ),
+        ];
 
     /// <summary>WMF (MS-WMF) yazıcısı: 9 sözcüklük başlık, kayıtlar (sözcük sayısı, işlev, parametreler) ve dosya sonu kaydı.</summary>
     public sealed class Wmf
     {
         private readonly List<byte> _records = [];
 
-        public Wmf Record(ushort function, params short[] words) => Raw(function, [.. words.SelectMany(BitConverter.GetBytes)]);
+        public Wmf Record(ushort function, params short[] words) =>
+            Raw(function, [.. words.SelectMany(BitConverter.GetBytes)]);
 
         public Wmf Raw(ushort function, byte[] parameters)
         {
@@ -135,7 +174,8 @@ public static class OleData
         }
 
         /// <summary>Pencere: SETMAPMODE (MM_ANISOTROPIC), başlangıç (0, 0) ve boyut; çerçeve bu pencereye oturur.</summary>
-        public Wmf Window(short width, short height) => Record(0x0103, 8).Record(0x020B, 0, 0).Record(0x020C, height, width);
+        public Wmf Window(short width, short height) =>
+            Record(0x0103, 8).Record(0x020B, 0, 0).Record(0x020C, height, width);
 
         private static byte[] ColorRef(int rgb) => [(byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 0];
 
@@ -143,7 +183,8 @@ public static class OleData
         public Wmf Brush(int rgb) => Raw(0x02FC, [0, 0, .. ColorRef(rgb), 0, 0]);
 
         /// <summary>CREATEPENINDIRECT: kalem (biçim 0 düz, genişlik birim).</summary>
-        public Wmf Pen(short width, int rgb) => Raw(0x02FA, [0, 0, .. BitConverter.GetBytes(width), 0, 0, .. ColorRef(rgb)]);
+        public Wmf Pen(short width, int rgb) =>
+            Raw(0x02FA, [0, 0, .. BitConverter.GetBytes(width), 0, 0, .. ColorRef(rgb)]);
 
         /// <summary>CREATEFONTINDIRECT: yükseklik (eksi: harf yüksekliği), kalınlık (400 normal, 700 kalın), karakter kümesi, aile.</summary>
         public Wmf Font(short height, short weight, byte charset, string face)
@@ -176,7 +217,17 @@ public static class OleData
         {
             var bytes = Cp1254(text);
             var even = bytes.Length % 2 == 0 ? bytes : [.. bytes, 0];
-            return Raw(0x0A32, [.. BitConverter.GetBytes(y), .. BitConverter.GetBytes(x), .. BitConverter.GetBytes((short)bytes.Length), 0, 0, .. even]);
+            return Raw(
+                0x0A32,
+                [
+                    .. BitConverter.GetBytes(y),
+                    .. BitConverter.GetBytes(x),
+                    .. BitConverter.GetBytes((short)bytes.Length),
+                    0,
+                    0,
+                    .. even,
+                ]
+            );
         }
 
         public byte[] Build()

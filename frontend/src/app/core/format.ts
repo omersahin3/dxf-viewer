@@ -1,6 +1,10 @@
 import { Pipe, PipeTransform } from '@angular/core';
 
-const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const dateFormat = new Intl.DateTimeFormat('tr-TR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
 const dateTimeFormat = new Intl.DateTimeFormat('tr-TR', {
   day: '2-digit',
   month: '2-digit',
@@ -22,7 +26,9 @@ export class LocalDatePipe implements PipeTransform {
 @Pipe({ name: 'localNumber' })
 export class LocalNumberPipe implements PipeTransform {
   transform(v: number | null | undefined, extra = ''): string {
-    return v === null || v === undefined ? '—' : numberFormat.format(v) + (extra ? ' ' + extra : '');
+    return v === null || v === undefined
+      ? '—'
+      : numberFormat.format(v) + (extra ? ' ' + extra : '');
   }
 }
 
@@ -39,7 +45,8 @@ export class FileSizePipe implements PipeTransform {
  * Revizyon eki: ayraçtan (boşluk, tire, alt çizgi ya da parantez) sonra R1, R2… ya da Rev, Revize, Revizyon (ardından
  * isteğe bağlı numara). Sunucudaki FileService.RevisionSuffix ile aynıdır.
  */
-const REVISION_SUFFIX = /(?:[\s_-]+\(?|\s*\()(?:R\d+|REV(?:[İIı]ZE|[İIı]ZYON)?(?:[\s._-]*\d+)?)\)?$/i;
+const REVISION_SUFFIX =
+  /(?:[\s_-]+\(?|\s*\()(?:R\d+|REV(?:[İIı]ZE|[İIı]ZYON)?(?:[\s._-]*\d+)?)\)?$/i;
 
 /**
  * Aynı paftanın sürümlerini eşleştiren anahtar: uzantısız, revizyon ekleri atılmış, büyük harfli dosya adı. Sunucudaki

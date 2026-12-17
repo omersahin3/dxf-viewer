@@ -1,4 +1,4 @@
-using DxfViewer.Api.Data;
+using DxfViewer.Api.Database;
 using DxfViewer.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,18 +10,28 @@ public sealed class ProjectService(DxfViewerDbContext db, FileService files, Tim
     public const int MaxNameLength = 200;
 
     public async Task<List<ProjectDto>> ListAsync() =>
-        await db.Projects.AsNoTracking().OrderByDescending(p => p.UpdatedAt)
+        await db
+            .Projects.AsNoTracking()
+            .OrderByDescending(p => p.UpdatedAt)
             .Select(p => new ProjectDto(p.Id, p.Name, p.CreatedAt, p.UpdatedAt, p.Files.Count(f => f.IsCurrent)))
             .ToListAsync();
 
     public async Task<ProjectDto> GetAsync(int id) =>
-        await db.Projects.AsNoTracking().Where(p => p.Id == id)
+        await db
+            .Projects.AsNoTracking()
+            .Where(p => p.Id == id)
             .Select(p => new ProjectDto(p.Id, p.Name, p.CreatedAt, p.UpdatedAt, p.Files.Count(f => f.IsCurrent)))
-            .FirstOrDefaultAsync() ?? throw new NotFoundException("Proje bulunamadı.");
+            .FirstOrDefaultAsync()
+        ?? throw new NotFoundException("Proje bulunamadı.");
 
     public async Task<Project> CreateAsync(string? name)
     {
-        var project = new Project { Name = CheckName(name), CreatedAt = clock.Now(), UpdatedAt = clock.Now() };
+        var project = new Project
+        {
+            Name = CheckName(name),
+            CreatedAt = clock.Now(),
+            UpdatedAt = clock.Now(),
+        };
         db.Projects.Add(project);
         await db.SaveChangesAsync();
         return project;
@@ -29,7 +39,8 @@ public sealed class ProjectService(DxfViewerDbContext db, FileService files, Tim
 
     public async Task<ProjectDto> RenameAsync(int id, string? name)
     {
-        var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == id) ?? throw new NotFoundException("Proje bulunamadı.");
+        var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == id)
+            ?? throw new NotFoundException("Proje bulunamadı.");
         project.Name = CheckName(name);
         project.UpdatedAt = clock.Now();
         await db.SaveChangesAsync();
@@ -39,7 +50,8 @@ public sealed class ProjectService(DxfViewerDbContext db, FileService files, Tim
     /// <summary>Projeyi bütün dosyaları, sürümleri ve notlarıyla siler.</summary>
     public async Task DeleteAsync(int id)
     {
-        var project = await db.Projects.Include(p => p.Files).FirstOrDefaultAsync(p => p.Id == id) ?? throw new NotFoundException("Proje bulunamadı.");
+        var project = await db.Projects.Include(p => p.Files).FirstOrDefaultAsync(p => p.Id == id)
+            ?? throw new NotFoundException("Proje bulunamadı.");
         var stored = project.Files.ToList();
         db.Markups.RemoveRange(db.Markups.Where(m => m.ProjectId == id));
         db.Files.RemoveRange(project.Files);
@@ -51,8 +63,16 @@ public sealed class ProjectService(DxfViewerDbContext db, FileService files, Tim
     private static string CheckName(string? name)
     {
         name = name?.Trim() ?? "";
-        if (name.Length == 0) throw new BusinessRuleException("Proje adı boş olamaz.");
-        if (name.Length > MaxNameLength) throw new BusinessRuleException($"Proje adı en çok {MaxNameLength} karakter olabilir.");
+        if (name.Length == 0)
+        {
+            throw new BusinessRuleException("Proje adı boş olamaz.");
+        }
+
+        if (name.Length > MaxNameLength)
+        {
+            throw new BusinessRuleException($"Proje adı en çok {MaxNameLength} karakter olabilir.");
+        }
+
         return name;
     }
 }

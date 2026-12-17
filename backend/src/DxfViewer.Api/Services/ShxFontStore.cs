@@ -18,12 +18,11 @@ public sealed class ShxFontStore(ILogger<ShxFontStore> log, IReadOnlyList<string
 
     private readonly ConcurrentDictionary<string, ShxFont> _loaded = new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly string[] _alternates =
-        new[] { alternate, "simplex.shx", "romans.shx", "txt.shx" }
-            .Where(n => !string.IsNullOrWhiteSpace(n))
-            .Select(n => Path.HasExtension(n) ? n!.Trim() : n!.Trim() + ".shx")
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+    private readonly string[] _alternates = new[] { alternate, "simplex.shx", "romans.shx", "txt.shx" }
+        .Where(n => !string.IsNullOrWhiteSpace(n))
+        .Select(n => Path.HasExtension(n) ? n!.Trim() : n!.Trim() + ".shx")
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
 
     public IReadOnlyList<string> Folders => folders;
 
@@ -32,10 +31,19 @@ public sealed class ShxFontStore(ILogger<ShxFontStore> log, IReadOnlyList<string
     /// </summary>
     public (ShxFont Font, string File)? Find(string name)
     {
-        if (Load(name) is { IsFont: true } font) return (font, name);
+        if (Load(name) is { IsFont: true } font)
+        {
+            return (font, name);
+        }
+
         foreach (var alternate in _alternates)
+        {
             if (Load(alternate) is { IsFont: true } substitute)
+            {
                 return (substitute, alternate);
+            }
+        }
+
         return null;
     }
 
@@ -45,18 +53,36 @@ public sealed class ShxFontStore(ILogger<ShxFontStore> log, IReadOnlyList<string
     /// </summary>
     public ShxGlyph? Shape(string file, int number)
     {
-        if (Load(file)?.Glyph(number) is { } glyph) return glyph;
-        return file.Equals("ltypeshp.shx", StringComparison.OrdinalIgnoreCase) ? ShxFont.StandardLinetypeShapes.Glyph(number) : null;
+        if (Load(file)?.Glyph(number) is { } glyph)
+        {
+            return glyph;
+        }
+
+        return file.Equals("ltypeshp.shx", StringComparison.OrdinalIgnoreCase)
+            ? ShxFont.StandardLinetypeShapes.Glyph(number)
+            : null;
     }
 
     private ShxFont? Load(string name)
     {
-        if (_loaded.TryGetValue(name, out var known)) return known;
-        if (FindFile(name) is not { } path) return null;
+        if (_loaded.TryGetValue(name, out var known))
+        {
+            return known;
+        }
+
+        if (FindFile(name) is not { } path)
+        {
+            return null;
+        }
+
         try
         {
             var info = new FileInfo(path);
-            if (info.Length > MaxFileSize) return null;
+            if (info.Length > MaxFileSize)
+            {
+                return null;
+            }
+
             if (ShxFont.Read(File.ReadAllBytes(path)) is not { } font)
             {
                 log.LogWarning("SHX yazı tipi okunamadı (büyük yazı tipi ya da şekil dosyası olabilir): {Path}", path);
@@ -74,18 +100,36 @@ public sealed class ShxFontStore(ILogger<ShxFontStore> log, IReadOnlyList<string
     /// <summary>Klasörlerdeki dosya; ad çizimden geldiği için yalnızca yalın dosya adı kabul edilir (klasör yolu değil).</summary>
     private string? FindFile(string name)
     {
-        if (name.Length == 0 || name != Path.GetFileName(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-            !name.EndsWith(".shx", StringComparison.OrdinalIgnoreCase))
+        if (
+            name.Length == 0
+            || name != Path.GetFileName(name)
+            || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || !name.EndsWith(".shx", StringComparison.OrdinalIgnoreCase)
+        )
+        {
             return null;
+        }
+
         foreach (var folder in folders)
         {
-            if (!Directory.Exists(folder)) continue;
+            if (!Directory.Exists(folder))
+            {
+                continue;
+            }
+
             var direct = Path.Combine(folder, name);
-            if (File.Exists(direct)) return direct;
+            if (File.Exists(direct))
+            {
+                return direct;
+            }
             // Büyük-küçük harf duyarlı dosya sistemlerinde (Linux) ad farklı yazılmış olabilir.
             foreach (var file in Directory.EnumerateFiles(folder))
+            {
                 if (Path.GetFileName(file).Equals(name, StringComparison.OrdinalIgnoreCase))
+                {
                     return file;
+                }
+            }
         }
         return null;
     }
@@ -97,15 +141,25 @@ public sealed class ShxFontStore(ILogger<ShxFontStore> log, IReadOnlyList<string
     /// </summary>
     public static IEnumerable<string> AutoCadFolders()
     {
-        if (!OperatingSystem.IsWindows()) return [];
+        if (!OperatingSystem.IsWindows())
+        {
+            return [];
+        }
+
         var program = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Autodesk");
         var user = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Autodesk");
         try
         {
-            static IEnumerable<string> Children(string folder) => Directory.Exists(folder) ? Directory.EnumerateDirectories(folder) : [];
-            var installed = Children(program).SelectMany(d => new[] { Path.Combine(d, "Fonts"), Path.Combine(d, "Support") });
-            var support = Children(user).SelectMany(Children).SelectMany(Children).Select(d => Path.Combine(d, "Support"));
-            return installed.Concat(support)
+            static IEnumerable<string> Children(string folder) =>
+                Directory.Exists(folder) ? Directory.EnumerateDirectories(folder) : [];
+            var installed = Children(program)
+                .SelectMany(d => new[] { Path.Combine(d, "Fonts"), Path.Combine(d, "Support") });
+            var support = Children(user)
+                .SelectMany(Children)
+                .SelectMany(Children)
+                .Select(d => Path.Combine(d, "Support"));
+            return installed
+                .Concat(support)
                 .Where(Directory.Exists)
                 .OrderByDescending(d => d, StringComparer.OrdinalIgnoreCase)
                 .ToArray();

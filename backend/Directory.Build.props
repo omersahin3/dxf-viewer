@@ -1,0 +1,10 @@
+<Project>
+  <!-- Bütün projelerde: .NET çözümleyicilerinin önerilen kuralları ve .editorconfig'teki kod stili derlemede denetlenir. -->
+  <PropertyGroup>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Gereksiz using denetimi (IDE0005) belge dosyası üretimini gerektirir; belge yorumu olmayan üyeler uyarı vermez. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+</Project>

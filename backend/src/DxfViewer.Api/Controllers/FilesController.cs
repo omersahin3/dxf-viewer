@@ -24,7 +24,9 @@ public sealed class FilesController(FileService files) : ControllerBase
     public async Task<IActionResult> Download(int id)
     {
         var (file, stream) = await files.OpenAsync(id);
-        var type = Path.GetExtension(file.FileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase) ? "application/pdf" : "application/octet-stream";
+        var type = Path.GetExtension(file.FileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase)
+            ? "application/pdf"
+            : "application/octet-stream";
         return File(stream, type, file.FileName, enableRangeProcessing: true);
     }
 

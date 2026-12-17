@@ -12,7 +12,11 @@ export class MessageService {
   private counter = 0;
   readonly list = signal<Message[]>([]);
 
-  show(text: string, type: Message['type'] = 'info', durationMs = type === 'error' ? 7000 : 4000): void {
+  show(
+    text: string,
+    type: Message['type'] = 'info',
+    durationMs = type === 'error' ? 7000 : 4000,
+  ): void {
     const m = { id: ++this.counter, text, type };
     // Ekranı kaplamaması için en fazla üç mesaj görünür; yenisi en eskisini çıkarır.
     this.list.update((l) => [...l.slice(-2), m]);
@@ -28,6 +32,8 @@ export class MessageService {
   template: `
     <div class="toast-area" role="status" aria-live="polite">
       @for (m of messages.list(); track m.id) {
+        <!-- Bildirim kendiliğinden kapanır; tıklama yalnızca erken kapatma kolaylığıdır. -->
+        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
         <div class="toast {{ m.type }}" (click)="messages.close(m.id)">{{ m.text }}</div>
       }
     </div>

@@ -1,4 +1,4 @@
-using DxfViewer.Api.Data;
+using DxfViewer.Api.Database;
 using DxfViewer.Api.Dxf;
 using DxfViewer.Api.Models;
 using DxfViewer.Api.Services;
@@ -11,7 +11,10 @@ namespace DxfViewer.Tests;
 public sealed class ServiceTests : IAsyncLifetime
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
-    private readonly string _storeRoot = Path.Combine(Path.GetTempPath(), "dxf-viewer-test-" + Guid.NewGuid().ToString("N"));
+    private readonly string _storeRoot = Path.Combine(
+        Path.GetTempPath(),
+        "dxf-viewer-test-" + Guid.NewGuid().ToString("N")
+    );
     private readonly AdjustableClock _clock = new(new DateTime(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc));
     private IFileStore _store = null!;
     private DxfViewerDbContext _db = null!;
@@ -34,10 +37,15 @@ public sealed class ServiceTests : IAsyncLifetime
     {
         await _db.DisposeAsync();
         await _connection.DisposeAsync();
-        try { Directory.Delete(_storeRoot, true); } catch (IOException) { }
+        try
+        {
+            Directory.Delete(_storeRoot, true);
+        }
+        catch (IOException) { }
     }
 
-    private DxfViewerDbContext NewDb() => new(new DbContextOptionsBuilder<DxfViewerDbContext>().UseSqlite(_connection).Options);
+    private DxfViewerDbContext NewDb() =>
+        new(new DbContextOptionsBuilder<DxfViewerDbContext>().UseSqlite(_connection).Options);
 
     private static readonly DxfSampleOptions Plan = new();
 
@@ -88,30 +96,61 @@ public sealed class ServiceTests : IAsyncLifetime
     public async Task Pdf_upload_extracts_single_embedded_dxf_or_shows_pdf_with_warning()
     {
         var p = await _projects.CreateAsync("PDF");
-        var embedded = await Upload(p.Id, "MIM-01.pdf", SampleFiles.ProjectPdf("a", "b", SampleFiles.Dxf(Plan), "MIM-01.dxf"));
+        var embedded = await Upload(
+            p.Id,
+            "MIM-01.pdf",
+            SampleFiles.ProjectPdf("a", "b", SampleFiles.Dxf(Plan), "MIM-01.dxf")
+        );
         Assert.Null(embedded.Warning);
         var file = (await _files.ListAsync(p.Id)).Single(f => f.Id == embedded.Id);
         Assert.Equal(("MIM", true, "MIM-01.dxf"), (file.Discipline, file.HasDxf, file.EmbeddedDxfName));
         var (name, content) = await _files.OpenEmbeddedDxfAsync(embedded.Id);
-        await using (content) Assert.NotNull(DxfParser.ReadVersion(content));
+        await using (content)
+        {
+            Assert.NotNull(DxfParser.ReadVersion(content));
+        }
+
         Assert.Equal("MIM-01.dxf", name);
 
         // PDF/A olmayan PDF'teki gömülü DXF de alınır.
-        var plain = await Upload(p.Id, "STA-01.pdf",
-            SampleFiles.Pdf("a", "b", null, new SampleAttachment("STA-01.dxf", "application/dxf", SampleFiles.StructuralDxf(Plan))));
+        var plain = await Upload(
+            p.Id,
+            "STA-01.pdf",
+            SampleFiles.Pdf(
+                "a",
+                "b",
+                null,
+                new SampleAttachment("STA-01.dxf", "application/dxf", SampleFiles.StructuralDxf(Plan))
+            )
+        );
         Assert.Null(plain.Warning);
 
         // Gömülü DXF yoksa ya da birden çoksa PDF pafta olarak gösterilir.
         var none = await Upload(p.Id, "ELK-01.pdf", SampleFiles.Pdf("a", "b"));
         Assert.Equal("PDF'te gömülü DXF yok. Pafta PDF olarak gösterilir.", none.Warning);
-        var two = await Upload(p.Id, "MEK-01.pdf", SampleFiles.Pdf("a", "b", 2,
-            new SampleAttachment("a.dxf", "application/dxf", SampleFiles.Dxf(Plan)), new SampleAttachment("b.dxf", "application/dxf", SampleFiles.Dxf(Plan))));
+        var two = await Upload(
+            p.Id,
+            "MEK-01.pdf",
+            SampleFiles.Pdf(
+                "a",
+                "b",
+                2,
+                new SampleAttachment("a.dxf", "application/dxf", SampleFiles.Dxf(Plan)),
+                new SampleAttachment("b.dxf", "application/dxf", SampleFiles.Dxf(Plan))
+            )
+        );
         Assert.StartsWith("PDF'te birden çok gömülü DXF var (a.dxf, b.dxf).", two.Warning);
-        var broken = await Upload(p.Id, "APL-01.pdf", SampleFiles.Pdf("a", "b", 2, new SampleAttachment("x.dxf", "application/dxf", "0\nSECTION\n"u8.ToArray())));
+        var broken = await Upload(
+            p.Id,
+            "APL-01.pdf",
+            SampleFiles.Pdf("a", "b", 2, new SampleAttachment("x.dxf", "application/dxf", "0\nSECTION\n"u8.ToArray()))
+        );
         Assert.StartsWith("Gömülü DXF dosyası (x.dxf) okunamıyor:", broken.Warning);
         Assert.EndsWith(" Pafta PDF olarak gösterilir.", broken.Warning);
         var list = await _files.ListAsync(p.Id);
-        Assert.All(list.Where(f => f.Id == none.Id || f.Id == two.Id || f.Id == broken.Id), f => Assert.False(f.HasDxf));
+        Assert.All(list.Where(f => f.Id == none.Id || f.Id == two.Id || f.Id == broken.Id), f =>
+            Assert.False(f.HasDxf)
+        );
         await Assert.ThrowsAsync<NotFoundException>(() => _files.OpenEmbeddedDxfAsync(none.Id));
         await Assert.ThrowsAsync<BusinessRuleException>(() => _files.DxfAsync(none.Id, null!));
     }
@@ -128,12 +167,15 @@ public sealed class ServiceTests : IAsyncLifetime
             ("MIM-01.pdf", "%PDX değil"u8.ToArray(), "Dosya PDF değil."),
             ("MIM-02.pdf", [], "Boş dosya yüklenemez."),
             ("MIM-03.dwg", full, "Yalnızca DXF ve PDF dosyaları açılabilir."),
-            ("notlar.txt", "x"u8.ToArray(), "Yalnızca DXF ve PDF dosyaları açılabilir.")
+            ("notlar.txt", "x"u8.ToArray(), "Yalnızca DXF ve PDF dosyaları açılabilir."),
         };
         foreach (var (name, content, message) in cases)
         {
             var e = await Assert.ThrowsAsync<BusinessRuleException>(() => Upload(p.Id, name, content));
-            if (message.Length > 0) Assert.Equal(message, e.Message);
+            if (message.Length > 0)
+            {
+                Assert.Equal(message, e.Message);
+            }
         }
         Assert.Empty(await _files.ListAsync(p.Id));
         Assert.Empty(StoredFiles());
@@ -155,7 +197,9 @@ public sealed class ServiceTests : IAsyncLifetime
         await _markups.AddAsync(f.Id, new MarkupInput(1, 2, 1, "Not"));
         Assert.Equal("A2", (await _projects.RenameAsync(a.Id, " A2 ")).Name);
         await Assert.ThrowsAsync<BusinessRuleException>(() => _projects.RenameAsync(a.Id, "   "));
-        await Assert.ThrowsAsync<BusinessRuleException>(() => _projects.CreateAsync(new string('x', ProjectService.MaxNameLength + 1)));
+        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            _projects.CreateAsync(new string('x', ProjectService.MaxNameLength + 1))
+        );
 
         var before = StoredFiles().Count;
         await _projects.DeleteAsync(a.Id);
@@ -172,25 +216,33 @@ public sealed class ServiceTests : IAsyncLifetime
         var p = await _projects.CreateAsync("Notlar");
         var vaz = await Upload(p.Id, "VAZ-01.dxf", SampleFiles.Dxf(Plan));
         var pdf = await Upload(p.Id, "ELK-01.pdf", SampleFiles.Pdf("a", "b"));
-        var rect = new MarkupInput(10, 40, 1, "Çekme mesafesi eksik", Kind: "rect", Shape: "{\"points\":[[10,20],[30.5,40]]}", Color: "#E11D48");
+        var rect = new MarkupInput(
+            10,
+            40,
+            1,
+            "Çekme mesafesi eksik",
+            Kind: "rect",
+            Shape: "{\"points\":[[10,20],[30.5,40]]}",
+            Color: "#E11D48"
+        );
 
         var m = await _markups.AddAsync(vaz.Id, rect);
         Assert.Equal(("rect", "dxf", "#e11d48", "Test Kullanıcısı"), (m.Kind, m.Space, m.Color, m.Author));
         m = await _markups.RespondAsync(m.Id, " R1 sürümünde düzeltildi. ");
         Assert.Equal(("R1 sürümünde düzeltildi.", "Test Kullanıcısı"), (m.Response, m.ResponseBy));
-        await Assert.ThrowsAsync<BusinessRuleException>(() => _markups.DeleteAsync(m.Id));   // açıklanmış
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _markups.DeleteAsync(m.Id)); // açıklanmış
         m = await _markups.SetResolvedAsync(m.Id, true);
         Assert.True(m.IsResolved);
         await Assert.ThrowsAsync<BusinessRuleException>(() => _markups.RespondAsync(m.Id, "y"));
         m = await _markups.SetResolvedAsync(m.Id, false);
         Assert.Equal((false, (string?)null), (m.IsResolved, m.ResolvedBy));
-        m = await _markups.RespondAsync(m.Id, "  ");   // boş açıklama siler
+        m = await _markups.RespondAsync(m.Id, "  "); // boş açıklama siler
         Assert.Null(m.Response);
 
         var pin = await _markups.AddAsync(vaz.Id, new MarkupInput(1, 2, 1, "Kot bilgisi yok"));
         Assert.Null(pin.Kind);
         await _markups.SetResolvedAsync(pin.Id, true);
-        await Assert.ThrowsAsync<BusinessRuleException>(() => _markups.DeleteAsync(pin.Id));   // kapatılmış
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _markups.DeleteAsync(pin.Id)); // kapatılmış
         await _markups.SetResolvedAsync(pin.Id, false);
         await _markups.DeleteAsync(pin.Id);
         await _markups.DeleteAsync(m.Id);
@@ -201,7 +253,9 @@ public sealed class ServiceTests : IAsyncLifetime
         Assert.Equal(("pdf", 2), (note.Space, note.Page));
         await Assert.ThrowsAsync<BusinessRuleException>(() => _markups.AddAsync(pdf.Id, rect with { Space = "pdf" }));
         await Assert.ThrowsAsync<BusinessRuleException>(() => _markups.AddAsync(pdf.Id, rect with { Space = "dxf" }));
-        var e = await Assert.ThrowsAsync<BusinessRuleException>(() => _markups.AddAsync(vaz.Id, rect with { Shape = "{\"points\":[[10,20]]}" }));
+        var e = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            _markups.AddAsync(vaz.Id, rect with { Shape = "{\"points\":[[10,20]]}" })
+        );
         Assert.Contains("2 nokta", e.Message);
         await Assert.ThrowsAsync<BusinessRuleException>(() => _markups.AddAsync(vaz.Id, rect with { X = double.NaN }));
         Assert.Equal([note.Id], (await _markups.ListAsync(p.Id, null)).Select(x => x.Id));
@@ -214,8 +268,17 @@ public sealed class ServiceTests : IAsyncLifetime
         var f = await Upload(p.Id, "MIM-01.pdf", SampleFiles.Pdf("a", "b"));
         await _markups.AddAsync(f.Id, new MarkupInput(0.5, 0.5, 1, "Not"));
         // Önceki sürümün şeması: yeni sütunlar yok.
-        foreach (var sql in new[] { "ALTER TABLE Files DROP COLUMN EmbeddedDxfKey", "ALTER TABLE Markups DROP COLUMN Space", "ALTER TABLE Markups DROP COLUMN Color" })
+        foreach (
+            var sql in new[]
+            {
+                "ALTER TABLE Files DROP COLUMN EmbeddedDxfKey",
+                "ALTER TABLE Markups DROP COLUMN Space",
+                "ALTER TABLE Markups DROP COLUMN Color",
+            }
+        )
+        {
             await _db.Database.ExecuteSqlRawAsync(sql);
+        }
 
         var added = await DatabaseInitializer.AddMissingColumnsAsync(_db);
         Assert.Equal(["Files.EmbeddedDxfKey", "Markups.Color", "Markups.Space"], added.Order());

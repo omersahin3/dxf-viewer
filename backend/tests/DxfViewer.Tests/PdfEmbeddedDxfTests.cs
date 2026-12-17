@@ -23,21 +23,33 @@ internal sealed class TestPdf
 
     /// <summary>Akış nesnesi; <paramref name="dictionary"/> /Length dışındaki girdileri içerir (ör. "/Filter /FlateDecode").</summary>
     public int AddStream(string dictionary, byte[] data, int? declaredLength = null) =>
-        Add([.. L($"<< {dictionary} /Length {declaredLength ?? data.Length} >>\nstream\n"), .. data, .. L("\nendstream")]);
+        Add([
+            .. L($"<< {dictionary} /Length {declaredLength ?? data.Length} >>\nstream\n"),
+            .. data,
+            .. L("\nendstream"),
+        ]);
 
     public void Set(int number, string body) => _objects[number - 1] = L(body);
 
     public static byte[] Zlib(byte[] data)
     {
         var m = new MemoryStream();
-        using (var z = new ZLibStream(m, CompressionLevel.Optimal, leaveOpen: true)) z.Write(data);
+        using (var z = new ZLibStream(m, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            z.Write(data);
+        }
+
         return m.ToArray();
     }
 
     public static byte[] RawDeflate(byte[] data)
     {
         var m = new MemoryStream();
-        using (var z = new DeflateStream(m, CompressionLevel.Optimal, leaveOpen: true)) z.Write(data);
+        using (var z = new DeflateStream(m, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            z.Write(data);
+        }
+
         return m.ToArray();
     }
 
@@ -51,8 +63,15 @@ internal sealed class TestPdf
         var offsets = WriteObjects(pdf, Enumerable.Range(1, Count));
         var xref = pdf.Position;
         var sb = new StringBuilder($"xref\n0 {Count + 1}\n0000000000 65535 f \n");
-        foreach (var o in offsets) sb.Append(o.Value.ToString("D10", CultureInfo.InvariantCulture)).Append(" 00000 n \n");
-        sb.Append($"trailer\n<< /Size {Count + 1} {trailer} >>\nstartxref\n{xref}\n%%EOF\n");
+        foreach (var o in offsets)
+        {
+            sb.Append(o.Value.ToString("D10", CultureInfo.InvariantCulture)).Append(" 00000 n \n");
+        }
+
+        sb.Append(
+            CultureInfo.InvariantCulture,
+            $"trailer\n<< /Size {Count + 1} {trailer} >>\nstartxref\n{xref}\n%%EOF\n"
+        );
         pdf.Write(L(sb.ToString()));
         return pdf.ToArray();
     }
@@ -82,7 +101,11 @@ internal sealed class TestPdf
         byte[] content = [.. L(header.ToString()), .. bodies.ToArray()];
         var data = Zlib(content);
         offsets[objectStream] = pdf.Position;
-        pdf.Write(L($"{objectStream} 0 obj\n<< /Type /ObjStm /N {packed.Count} /First {header.Length} /Filter /FlateDecode /Length {data.Length} >>\nstream\n"));
+        pdf.Write(
+            L(
+                $"{objectStream} 0 obj\n<< /Type /ObjStm /N {packed.Count} /First {header.Length} /Filter /FlateDecode /Length {data.Length} >>\nstream\n"
+            )
+        );
         pdf.Write(data);
         pdf.Write(L("\nendstream\nendobj\n"));
 
@@ -93,30 +116,55 @@ internal sealed class TestPdf
         var rows = new List<byte[]>();
         for (var n = 0; n <= xrefNumber; n++)
         {
-            if (n == 0) rows.Add([0, 0, 0, 0, 0, 0xFF, 0xFF]);
-            else if (packed.IndexOf(n) is var i and >= 0) rows.Add([2, .. Be(objectStream, 4), .. Be(i, 2)]);
-            else rows.Add([1, .. Be(offsets[n], 4), 0, 0]);
+            if (n == 0)
+            {
+                rows.Add([0, 0, 0, 0, 0, 0xFF, 0xFF]);
+            }
+            else if (packed.IndexOf(n) is var i and >= 0)
+            {
+                rows.Add([2, .. Be(objectStream, 4), .. Be(i, 2)]);
+            }
+            else
+            {
+                rows.Add([1, .. Be(offsets[n], 4), 0, 0]);
+            }
         }
         var predicted = new MemoryStream();
         var previous = new byte[7];
         foreach (var row in rows)
         {
             predicted.WriteByte(2);
-            for (var k = 0; k < 7; k++) predicted.WriteByte((byte)(row[k] - previous[k]));
+            for (var k = 0; k < 7; k++)
+            {
+                predicted.WriteByte((byte)(row[k] - previous[k]));
+            }
+
             previous = row;
         }
         var xrefData = Zlib(predicted.ToArray());
-        pdf.Write(L($"{xrefNumber} 0 obj\n<< /Type /XRef /Size {xrefNumber + 1} {trailer} /W [1 4 2] /Filter /FlateDecode " +
-                    $"/DecodeParms << /Predictor 12 /Columns 7 >> /Length {xrefData.Length} >>\nstream\n"));
+        pdf.Write(
+            L(
+                $"{xrefNumber} 0 obj\n<< /Type /XRef /Size {xrefNumber + 1} {trailer} /W [1 4 2] /Filter /FlateDecode "
+                    + $"/DecodeParms << /Predictor 12 /Columns 7 >> /Length {xrefData.Length} >>\nstream\n"
+            )
+        );
         pdf.Write(xrefData);
         pdf.Write(L($"\nendstream\nendobj\nstartxref\n{xrefOffset}\n%%EOF\n"));
         return pdf.ToArray();
     }
 
     /// <summary>Artımlı kayıt: <paramref name="original"/> sonuna değişen nesneler ve /Prev ile önceki tabloya bağlanan yeni tablo eklenir.</summary>
-    public static byte[] AppendUpdate(byte[] original, IReadOnlyDictionary<int, string> objects, int size, string trailer = "/Root 1 0 R")
+    public static byte[] AppendUpdate(
+        byte[] original,
+        IReadOnlyDictionary<int, string> objects,
+        int size,
+        string trailer = "/Root 1 0 R"
+    )
     {
-        var previous = long.Parse(Regex.Match(Encoding.Latin1.GetString(original), @"startxref\s+(\d+)\s+%%EOF\s*$").Groups[1].Value, CultureInfo.InvariantCulture);
+        var previous = long.Parse(
+            Regex.Match(Encoding.Latin1.GetString(original), @"startxref\s+(\d+)\s+%%EOF\s*$").Groups[1].Value,
+            CultureInfo.InvariantCulture
+        );
         var pdf = new MemoryStream();
         pdf.Write(original);
         var offsets = new SortedDictionary<int, long>();
@@ -127,8 +175,17 @@ internal sealed class TestPdf
         }
         var xref = pdf.Position;
         var sb = new StringBuilder("xref\n0 1\n0000000000 65535 f \n");
-        foreach (var (n, o) in offsets) sb.Append($"{n} 1\n").Append(o.ToString("D10", CultureInfo.InvariantCulture)).Append(" 00000 n \n");
-        sb.Append($"trailer\n<< /Size {size} {trailer} /Prev {previous} >>\nstartxref\n{xref}\n%%EOF\n");
+        foreach (var (n, o) in offsets)
+        {
+            sb.Append(CultureInfo.InvariantCulture, $"{n} 1\n")
+                .Append(o.ToString("D10", CultureInfo.InvariantCulture))
+                .Append(" 00000 n \n");
+        }
+
+        sb.Append(
+            CultureInfo.InvariantCulture,
+            $"trailer\n<< /Size {size} {trailer} /Prev {previous} >>\nstartxref\n{xref}\n%%EOF\n"
+        );
         pdf.Write(L(sb.ToString()));
         return pdf.ToArray();
     }
@@ -149,7 +206,11 @@ internal sealed class TestPdf
     private static byte[] Be(long value, int width)
     {
         var b = new byte[width];
-        for (var i = width - 1; i >= 0; i--, value >>= 8) b[i] = (byte)value;
+        for (var i = width - 1; i >= 0; i--, value >>= 8)
+        {
+            b[i] = (byte)value;
+        }
+
         return b;
     }
 
@@ -251,12 +312,17 @@ public class PdfEmbeddedDxfTests
         var original = pdf.Build();
 
         var updated = SampleFiles.Dxf(new DxfSampleOptions { BuildingWidth = 12 });
-        var stream = $"<< /Type /EmbeddedFile /Length {updated.Length} >>\nstream\n{Encoding.Latin1.GetString(updated)}\nendstream";
-        var bytes = TestPdf.AppendUpdate(original, new Dictionary<int, string>
-        {
-            [5] = "<< /Type /Filespec /F (yeni.dxf) /EF << /F 7 0 R >> >>",
-            [7] = stream
-        }, size: 8);
+        var stream =
+            $"<< /Type /EmbeddedFile /Length {updated.Length} >>\nstream\n{Encoding.Latin1.GetString(updated)}\nendstream";
+        var bytes = TestPdf.AppendUpdate(
+            original,
+            new Dictionary<int, string>
+            {
+                [5] = "<< /Type /Filespec /F (yeni.dxf) /EF << /F 7 0 R >> >>",
+                [7] = stream,
+            },
+            size: 8
+        );
 
         var r = Inspect(bytes);
         Assert.Null(r.Problem);
@@ -293,7 +359,9 @@ public class PdfEmbeddedDxfTests
 
         // KK-04.2: PDF/A ama DXF yok (eki olmayan ve yalnızca başka türden eki olan).
         Assert.Equal(ProjectPdf.NoEmbeddedDxf, Inspect(SampleFiles.Pdf("a", "b", 3)).Problem);
-        var other = Inspect(SampleFiles.Pdf("a", "b", 3, new SampleAttachment("hesap.xml", "text/xml", "<a/>"u8.ToArray(), "Data")));
+        var other = Inspect(
+            SampleFiles.Pdf("a", "b", 3, new SampleAttachment("hesap.xml", "text/xml", "<a/>"u8.ToArray(), "Data"))
+        );
         Assert.StartsWith(ProjectPdf.NoEmbeddedDxf, other.Problem);
         Assert.Contains("hesap.xml", other.Problem);
 
@@ -304,8 +372,15 @@ public class PdfEmbeddedDxfTests
         Assert.Contains("PDF/A-2b", part2.Problem);
 
         // Birden çok DXF.
-        var two = Inspect(SampleFiles.Pdf("a", "b", 3,
-            new SampleAttachment("a.dxf", "image/vnd.dxf", Drawing), new SampleAttachment("b.dxf", "image/vnd.dxf", Drawing)));
+        var two = Inspect(
+            SampleFiles.Pdf(
+                "a",
+                "b",
+                3,
+                new SampleAttachment("a.dxf", "image/vnd.dxf", Drawing),
+                new SampleAttachment("b.dxf", "image/vnd.dxf", Drawing)
+            )
+        );
         Assert.Contains("birden çok gömülü DXF", two.Problem);
 
         // PDF değil.
@@ -345,7 +420,7 @@ public class PdfEmbeddedDxfTests
         pdf.Add("<< /Type /Filespec /F (a.dxf) /EF << /F 6 0 R >> >>");
         pdf.AddStream("/Type /EmbeddedFile", Drawing, declaredLength: Drawing.Length - 10);
         var r = Inspect(pdf.Build());
-        Assert.Null(r.Problem);   // Akış ancak açılırken okunur.
+        Assert.Null(r.Problem); // Akış ancak açılırken okunur.
         var e = Assert.Throws<PdfException>(() => Decode(r.Document!, r.Dxf!));
         Assert.Contains("endstream", e.Message);
 
@@ -376,13 +451,24 @@ public class PdfEmbeddedDxfTests
     [InlineData("AC1032", "AC1032")]
     [InlineData("ac1027", "AC1027")]
     public void Dxf_version_is_read_from_header(string written, string expected) =>
-        Assert.Equal(expected, DxfParser.ReadVersion(new MemoryStream(SampleFiles.Dxf(new DxfSampleOptions { Version = written }))));
+        Assert.Equal(
+            expected,
+            DxfParser.ReadVersion(new MemoryStream(SampleFiles.Dxf(new DxfSampleOptions { Version = written })))
+        );
 
     [Fact]
     public void Dxf_without_version_counts_as_r12()
     {
-        Assert.Equal("AC1009", DxfParser.ReadVersion(new MemoryStream("0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n"u8.ToArray())));
-        Assert.Equal("AC1009", DxfParser.ReadVersion(new MemoryStream("0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n0\nEOF\n"u8.ToArray())));
+        Assert.Equal(
+            "AC1009",
+            DxfParser.ReadVersion(new MemoryStream("0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n"u8.ToArray()))
+        );
+        Assert.Equal(
+            "AC1009",
+            DxfParser.ReadVersion(
+                new MemoryStream("0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n0\nEOF\n"u8.ToArray())
+            )
+        );
         Assert.Null(DxfParser.ReadVersion(new MemoryStream("bu bir dxf degil\nx\n"u8.ToArray())));
     }
 }

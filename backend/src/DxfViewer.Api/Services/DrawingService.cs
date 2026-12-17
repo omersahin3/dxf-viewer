@@ -1,3 +1,4 @@
+using System.Globalization;
 using DxfViewer.Api.Dxf;
 using DxfViewer.Api.Models;
 
@@ -11,7 +12,9 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
 {
     // 2B görüntüleyici için DXF geometrisi. Büyük çizimlerde (FullLoadLimit üstü) yalnızca özet döner;
     // varlıklar görünür alana göre EntitiesAsync ile parça parça istenir.
-    private const int FullLoadLimit = 50_000, ViewEntityLimit = 120_000, CompareEntityLimit = 200_000;
+    private const int FullLoadLimit = 50_000,
+        ViewEntityLimit = 120_000,
+        CompareEntityLimit = 200_000;
 
     public async Task<object> DrawingAsync(int id)
     {
@@ -20,22 +23,60 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
         var chunked = c.Entities.Count > FullLoadLimit;
         return new
         {
-            fileId = d.Id, d.FileName, d.Version, d.EmbeddedDxfName, dxfVersion = c.Version, c.Unit, c.UnsupportedEntityCount, c.BlockReferenceCount,
-            bounds = g.Bounds is { } x ? new { minX = x.Min.X, minY = x.Min.Y, maxX = x.Max.X, maxY = x.Max.Y } : null,
-            layers = c.AllLayerNames().OrderBy(k => k).Select(name =>
-            {
-                var layer = c.Layers.FirstOrDefault(k => k.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-                return new { name, color = layer?.Color ?? 7, linetype = layer?.Linetype, lineweight = layer?.Lineweight, alpha = layer?.Alpha, entityCount = g.LayerEntityCounts.GetValueOrDefault(name) };
-            }),
+            fileId = d.Id,
+            d.FileName,
+            d.Version,
+            d.EmbeddedDxfName,
+            dxfVersion = c.Version,
+            c.Unit,
+            c.UnsupportedEntityCount,
+            c.BlockReferenceCount,
+            bounds = g.Bounds is { } x
+                ? new
+                {
+                    minX = x.Min.X,
+                    minY = x.Min.Y,
+                    maxX = x.Max.X,
+                    maxY = x.Max.Y,
+                }
+                : null,
+            layers = c.AllLayerNames()
+                .OrderBy(k => k)
+                .Select(name =>
+                {
+                    var layer = c.Layers.FirstOrDefault(k => k.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                    return new
+                    {
+                        name,
+                        color = layer?.Color ?? 7,
+                        linetype = layer?.Linetype,
+                        lineweight = layer?.Lineweight,
+                        alpha = layer?.Alpha,
+                        entityCount = g.LayerEntityCounts.GetValueOrDefault(name),
+                    };
+                }),
             // Kesikli çizgi tiplerinin desenleri (çizim birimi) ve genel ölçek ($LTSCALE); varsayılan çizgi kalınlığı
             // ($LWDEFAULT) ve kalınlıkların gösterilip gösterilmediği ($LWDISPLAY).
-            linetypes = c.Linetypes, linetypeShapes = LinetypeShapeDtos(c), linetypeScale = c.LinetypeScale, lineweightDefault = c.LineweightDefault, lineweightDisplay = c.LineweightDisplay,
+            linetypes = c.Linetypes,
+            linetypeShapes = LinetypeShapeDtos(c),
+            linetypeScale = c.LinetypeScale,
+            lineweightDefault = c.LineweightDefault,
+            lineweightDisplay = c.LineweightDisplay,
             regions = g.Regions,
             // İçeriği olan kağıt alanı düzenleri; içerikleri LayoutAsync ile sekme açılınca istenir.
-            layouts = c.Layouts.Select((l, i) => new { index = i, l.Name, entityCount = l.Content.Entities.Count, viewportCount = l.Viewports.Count }),
+            layouts = c.Layouts.Select(
+                (l, i) =>
+                    new
+                    {
+                        index = i,
+                        l.Name,
+                        entityCount = l.Content.Entities.Count,
+                        viewportCount = l.Viewports.Count,
+                    }
+            ),
             totalEntities = c.Entities.Count,
             chunked,
-            entities = DxfEntityDtos(chunked ? [] : c.Entities)
+            entities = DxfEntityDtos(chunked ? [] : c.Entities),
         };
     }
 
@@ -47,12 +88,25 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
     {
         var (_, g) = await files.DxfAsync(id, cache);
         var layouts = g.Drawing.Layouts;
-        if (index < 0 || index >= layouts.Count) throw new NotFoundException("Düzen bulunamadı.");
+        if (index < 0 || index >= layouts.Count)
+        {
+            throw new NotFoundException("Düzen bulunamadı.");
+        }
+
         var l = layouts[index];
-        static object Box((Point Min, Point Max) b) => new { minX = b.Min.X, minY = b.Min.Y, maxX = b.Max.X, maxY = b.Max.Y };
+        static object Box((Point Min, Point Max) b) =>
+            new
+            {
+                minX = b.Min.X,
+                minY = b.Min.Y,
+                maxX = b.Max.X,
+                maxY = b.Max.Y,
+            };
         return new
         {
-            index, l.Name, l.Inches,
+            index,
+            l.Name,
+            l.Inches,
             // $PSLTSCALE (yoksa 1): pencerelerdeki kesikli çizgilerin desen boyu kağıt biriminde, pencere ölçeğinden bağımsız.
             paperLinetypes = g.Drawing.HeaderInt("$PSLTSCALE") != 0,
             paper = l.Paper is { } paper ? Box(paper) : null,
@@ -60,12 +114,17 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
             l.Content.UnsupportedEntityCount,
             viewports = l.Viewports.Select(v => new
             {
-                center = new[] { v.Center.X, v.Center.Y }, v.Width, v.Height,
-                viewCenter = new[] { v.ViewCenter.X, v.ViewCenter.Y }, v.Scale, twist = v.Twist == 0 ? (double?)null : v.Twist,
+                center = new[] { v.Center.X, v.Center.Y },
+                v.Width,
+                v.Height,
+                viewCenter = new[] { v.ViewCenter.X, v.ViewCenter.Y },
+                v.Scale,
+                twist = v.Twist == 0 ? (double?)null : v.Twist,
                 frozenLayers = v.FrozenLayers.Count == 0 ? null : v.FrozenLayers,
-                clip = v.Clip?.Select(n => new[] { n.X, n.Y }), v.Order
+                clip = v.Clip?.Select(n => new[] { n.X, n.Y }),
+                v.Order,
             }),
-            entities = DxfEntityDtos(l.Content.Entities)
+            entities = DxfEntityDtos(l.Content.Entities),
         };
     }
 
@@ -81,15 +140,26 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
         var result = new Dictionary<string, object>();
         foreach (var (name, chars) in ShxFont.Usage(g.Drawing))
         {
-            if (fonts.Find(name) is not { } found) continue;
+            if (fonts.Find(name) is not { } found)
+            {
+                continue;
+            }
+
             var glyphs = new Dictionary<string, object>();
             foreach (var c in chars)
+            {
                 if (found.Font.Glyph(c, codePage) is { } glyph)
+                {
                     glyphs[c.ToString()] = new object[] { Math.Round(glyph.Advance, 3), glyph.Strokes };
+                }
+            }
+
             result[name] = new
             {
                 file = found.File.Equals(name, StringComparison.OrdinalIgnoreCase) ? null : found.File,
-                above = found.Font.Above, below = found.Font.Below, glyphs
+                above = found.Font.Above,
+                below = found.Font.Below,
+                glyphs,
             };
         }
         return new { fonts = result };
@@ -100,7 +170,12 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
     {
         var (_, g) = await files.DxfAsync(id, cache);
         var r = g.Query(minX, minY, maxX, maxY, pixel, ViewEntityLimit);
-        return new { entities = DxfEntityDtos(r.Entities), r.Total, r.Simplified };
+        return new
+        {
+            entities = DxfEntityDtos(r.Entities),
+            r.Total,
+            r.Simplified,
+        };
     }
 
     /// <summary>
@@ -110,10 +185,16 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
     public async Task<object?> PickAsync(int id, PickRequest i)
     {
         if (!double.IsFinite(i.X) || !double.IsFinite(i.Y) || !double.IsFinite(i.Tolerance) || i.Tolerance < 0)
+        {
             throw new BusinessRuleException("Geçersiz konum.");
+        }
+
         var (_, g) = await files.DxfAsync(id, cache);
         var hidden = i.HiddenLayers is { Length: > 0 } names ? names.ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
-        if (i.Layout is { } layout && (layout < 0 || layout >= g.Drawing.Layouts.Count)) throw new NotFoundException("Düzen bulunamadı.");
+        if (i.Layout is { } layout && (layout < 0 || layout >= g.Drawing.Layouts.Count))
+        {
+            throw new NotFoundException("Düzen bulunamadı.");
+        }
         // Düzende önce kağıttaki nesneler ("paper"), sonra görünüm penceresinin gösterdiği model nesnesi seçilir
         // ("model"; geometrisi model koordinatında, "viewport" pencerenin sırası).
         DxfPick? picked;
@@ -124,16 +205,37 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
             var found = g.PickInLayout(index, i.X, i.Y, i.Tolerance, hidden);
             picked = found?.Pick;
             viewport = found?.Viewport;
-            if (found is { Viewport: null }) space = "paper";
+            if (found is { Viewport: null })
+            {
+                space = "paper";
+            }
         }
-        else picked = g.Pick(i.X, i.Y, i.Tolerance, hidden);
-        if (picked is not { } p) return null;
+        else
+        {
+            picked = g.Pick(i.X, i.Y, i.Tolerance, hidden);
+        }
+
+        if (picked is not { } p)
+        {
+            return null;
+        }
+
         return new
         {
             p.Index,
             entity = DxfEntityDtos([p.Entity]).Single(),
-            source = p.Source is { } o ? new { o.Type, handle = o.Handle == 0 ? null : o.Handle.ToString("X"), o.BlockName } : null,
-            p.Length, p.Area, space, viewport
+            source = p.Source is { } o
+                ? new
+                {
+                    o.Type,
+                    handle = o.Handle == 0 ? null : o.Handle.ToString("X", CultureInfo.InvariantCulture),
+                    o.BlockName,
+                }
+                : null,
+            p.Length,
+            p.Area,
+            space,
+            viewport,
         };
     }
 
@@ -144,8 +246,13 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
     /// </summary>
     public async Task<object> CompareAsync(int id, int otherId)
     {
-        if (id == otherId) throw new BusinessRuleException("Bir dosya kendisiyle karşılaştırılamaz.");
-        (ProjectFile File, DxfView View) first, second;
+        if (id == otherId)
+        {
+            throw new BusinessRuleException("Bir dosya kendisiyle karşılaştırılamaz.");
+        }
+
+        (ProjectFile File, DxfView View) first,
+            second;
         try
         {
             first = await files.DxfAsync(id, cache);
@@ -156,10 +263,13 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
             throw new BusinessRuleException("Karşılaştırma yapılamadı. " + e.Message);
         }
         if (first.File.ProjectId != second.File.ProjectId)
+        {
             throw new BusinessRuleException("Yalnızca aynı projenin dosyaları karşılaştırılabilir.");
+        }
         // Aynı paftanın sürümlerinde eski sürüm, farklı dosyalarda önce yüklenen "önce" sayılır.
-        var sameSheet = first.File.Discipline == second.File.Discipline &&
-                        FileService.SheetKey(first.File.FileName) == FileService.SheetKey(second.File.FileName);
+        var sameSheet =
+            first.File.Discipline == second.File.Discipline
+            && FileService.SheetKey(first.File.FileName) == FileService.SheetKey(second.File.FileName);
         var secondIsOlder = sameSheet
             ? (second.File.Version, second.File.UploadedAt).CompareTo((first.File.Version, first.File.UploadedAt)) < 0
             : (second.File.UploadedAt, second.File.Id).CompareTo((first.File.UploadedAt, first.File.Id)) < 0;
@@ -173,15 +283,29 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
         {
             var list = new List<DxfEntity>();
             foreach (var indexes in lists)
-            foreach (var k in indexes)
             {
-                if (limit <= 0) return list;
-                var v = c.Entities[k];
-                list.Add(v.Points.Count > 8 && v.Rings is null && v.Type is "LWPOLYLINE" or "POLYLINE" or "SPLINE" or "ELLIPSE"
-                    ? v with { Points = DxfGeometry.Simplify(v.Points, r.Tolerance) }
-                    : v);
-                limit--;
+                foreach (var k in indexes)
+                {
+                    if (limit <= 0)
+                    {
+                        return list;
+                    }
+
+                    var v = c.Entities[k];
+                    list.Add(
+                        v.Points.Count > 8
+                        && v.Rings is null
+                        && v.Type is "LWPOLYLINE" or "POLYLINE" or "SPLINE" or "ELLIPSE"
+                            ? v with
+                            {
+                                Points = DxfGeometry.Simplify(v.Points, r.Tolerance),
+                            }
+                            : v
+                    );
+                    limit--;
+                }
             }
+
             return list;
         }
         IEnumerable<DxfChange> Of(DxfChangeKind kind) => r.Changes.Where(c => c.Kind == kind && c.HasGeometry);
@@ -193,29 +317,60 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
 
         var summary = new
         {
-            added = r.Count(DxfChangeKind.Added), deleted = r.Count(DxfChangeKind.Deleted), changed = r.Count(DxfChangeKind.Changed),
-            r.Unchanged, withoutGeometry = withoutGeometry.Count
+            added = r.Count(DxfChangeKind.Added),
+            deleted = r.Count(DxfChangeKind.Deleted),
+            changed = r.Count(DxfChangeKind.Changed),
+            r.Unchanged,
+            withoutGeometry = withoutGeometry.Count,
         };
         var regions = after.View.Regions;
         return new
         {
-            before = new { fileId = before.File.Id, before.File.Version, before.File.FileName },
-            after = new { fileId = after.File.Id, after.File.Version, after.File.FileName },
+            before = new
+            {
+                fileId = before.File.Id,
+                before.File.Version,
+                before.File.FileName,
+            },
+            after = new
+            {
+                fileId = after.File.Id,
+                after.File.Version,
+                after.File.FileName,
+            },
             sameSheet,
             summary,
-            withoutGeometryTypes = withoutGeometry.GroupBy(c => c.Type)
-                .Select(t => new { type = t.Key, count = t.Count() }).OrderByDescending(t => t.count),
+            withoutGeometryTypes = withoutGeometry
+                .GroupBy(c => c.Type)
+                .Select(t => new { type = t.Key, count = t.Count() })
+                .OrderByDescending(t => t.count),
             r.Warnings,
             areas = r.Areas.Select(a => new
             {
-                a.MinX, a.MinY, a.MaxX, a.MaxY, a.Added, a.Deleted, a.Changed,
+                a.MinX,
+                a.MinY,
+                a.MaxX,
+                a.MaxY,
+                a.Added,
+                a.Deleted,
+                a.Changed,
                 // Alan bir pafta/kat çerçevesinin içindeyse o adla anılır.
-                region = regions.FirstOrDefault(b => (a.MinX + a.MaxX) / 2 is var x && (a.MinY + a.MaxY) / 2 is var y &&
-                                                     x >= b.MinX && x <= b.MaxX && y >= b.MinY && y <= b.MaxY)?.Name
+                region = regions
+                    .FirstOrDefault(b =>
+                        (a.MinX + a.MaxX) / 2 is var x
+                        && (a.MinY + a.MaxY) / 2 is var y
+                        && x >= b.MinX
+                        && x <= b.MaxX
+                        && y >= b.MinY
+                        && y <= b.MaxY
+                    )
+                    ?.Name,
             }),
-            added = DxfEntityDtos(added), deleted = DxfEntityDtos(deleted),
-            changed = DxfEntityDtos(changed), changedBefore = DxfEntityDtos(changedBefore),
-            truncated = limit <= 0
+            added = DxfEntityDtos(added),
+            deleted = DxfEntityDtos(deleted),
+            changed = DxfEntityDtos(changed),
+            changedBefore = DxfEntityDtos(changedBefore),
+            truncated = limit <= 0,
         };
     }
 
@@ -235,54 +390,131 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
                 var extent = 0.0;
                 if (e.Shape is { } number && e.File is { } file)
                 {
-                    if (fonts.Shape(file, number) is not { } glyph) continue;
+                    if (fonts.Shape(file, number) is not { } glyph)
+                    {
+                        continue;
+                    }
+
                     strokes = glyph.Strokes.Select(k => k.Select(x => Math.Round(x * e.Scale, 6)).ToArray()).ToArray();
                     for (var i = 0; i < strokes.Length; i++)
+                    {
                         for (var j = 0; j + 1 < strokes[i].Length; j += 2)
-                            extent = Math.Max(extent, Math.Sqrt(strokes[i][j] * strokes[i][j] + strokes[i][j + 1] * strokes[i][j + 1]));
+                        {
+                            extent = Math.Max(
+                                extent,
+                                Math.Sqrt(strokes[i][j] * strokes[i][j] + strokes[i][j + 1] * strokes[i][j + 1])
+                            );
+                        }
+                    }
                 }
                 else if (e.Text is { } text)
+                {
                     // Yazının genişliği bilinmez: kabaca harf başına yüksekliğin bir katı.
                     extent = e.Height * (text.Length + 1) * e.WidthFactor;
-                else continue;
-                items.Add(new
+                }
+                else
                 {
-                    element = e.Element, x = e.X == 0 ? (double?)null : e.X, y = e.Y == 0 ? (double?)null : e.Y,
-                    rotation = e.Rotation == 0 ? (double?)null : e.Rotation, absolute = e.Absolute ? true : (bool?)null,
-                    strokes, extent = Math.Round(extent, 6),
-                    text = e.Text, height = e.Text is null ? (double?)null : e.Height,
-                    widthFactor = e.Text is null || e.WidthFactor == 1 ? (double?)null : e.WidthFactor, font = e.Font
-                });
+                    continue;
+                }
+
+                items.Add(
+                    new
+                    {
+                        element = e.Element,
+                        x = e.X == 0 ? (double?)null : e.X,
+                        y = e.Y == 0 ? (double?)null : e.Y,
+                        rotation = e.Rotation == 0 ? (double?)null : e.Rotation,
+                        absolute = e.Absolute ? true : (bool?)null,
+                        strokes,
+                        extent = Math.Round(extent, 6),
+                        text = e.Text,
+                        height = e.Text is null ? (double?)null : e.Height,
+                        widthFactor = e.Text is null || e.WidthFactor == 1 ? (double?)null : e.WidthFactor,
+                        font = e.Font,
+                    }
+                );
             }
-            if (items.Count > 0) result[name] = [.. items];
+            if (items.Count > 0)
+            {
+                result[name] = [.. items];
+            }
         }
         return result;
     }
 
-    private static IEnumerable<object> DxfEntityDtos(IEnumerable<DxfEntity> entities) => entities.Select(v => new
-    {
-        v.Type, v.Layer, v.Color, points = v.Points.Select(n => new[] { n.X, n.Y }), isClosed = v.IsClosed ? true : (bool?)null,
-        v.Radius, v.StartAngle, v.EndAngle, v.Text, v.Height, v.Angle, v.Rings, v.Pattern, v.Attachment, v.Width, v.WidthFactor,
-        v.Font, bold = v.Bold ? true : (bool?)null, italic = v.Italic ? true : (bool?)null, backward = v.Backward ? true : (bool?)null, v.Alignment,
-        v.Linetype, v.LinetypeScale, v.Lineweight, v.Alpha, v.Widths,
-        patternLines = v.PatternLines?.Select(l => new { l.Angle, @base = new[] { l.Base.X, l.Base.Y }, offset = new[] { l.Offset.X, l.Offset.Y }, l.Dashes }),
-        gradient = v.Gradient is { } g
-            ? new
-            {
-                name = g.Name, color1 = g.Color1, color2 = g.Color2, angle = g.Angle == 0 ? (double?)null : g.Angle,
-                shift = g.Shift == 0 ? (double?)null : g.Shift, tint = g.Color2 is null ? g.Tint : (double?)null,
-                mirrored = g.Mirrored ? true : (bool?)null
-            }
-            : null,
-        paragraphs = v.Paragraphs?.Select(p => new { p.Indent, p.Left, p.Right, p.Tabs, p.TabSize }),
-        spans = v.Spans?.Select(s => new
+    private static IEnumerable<object> DxfEntityDtos(IEnumerable<DxfEntity> entities) =>
+        entities.Select(v => new
         {
-            s.Start, s.Height, widthFactor = s.WidthFactor == 1 ? (double?)null : s.WidthFactor, s.Font,
-            bold = s.Bold ? true : (bool?)null, italic = s.Italic ? true : (bool?)null, s.Color,
-            underline = s.Underline ? true : (bool?)null, overline = s.Overline ? true : (bool?)null, strike = s.Strike ? true : (bool?)null,
-            oblique = s.Oblique == 0 ? (double?)null : s.Oblique, tracking = s.Tracking == 1 ? (double?)null : s.Tracking,
-            verticalAlign = s.VerticalAlign == 0 ? (int?)null : s.VerticalAlign,
-            stack = s.Stack?.ToString(), split = s.Stack is null ? (int?)null : s.Split
-        })
-    });
+            v.Type,
+            v.Layer,
+            v.Color,
+            points = v.Points.Select(n => new[] { n.X, n.Y }),
+            isClosed = v.IsClosed ? true : (bool?)null,
+            v.Radius,
+            v.StartAngle,
+            v.EndAngle,
+            v.Text,
+            v.Height,
+            v.Angle,
+            v.Rings,
+            v.Pattern,
+            v.Attachment,
+            v.Width,
+            v.WidthFactor,
+            v.Font,
+            bold = v.Bold ? true : (bool?)null,
+            italic = v.Italic ? true : (bool?)null,
+            backward = v.Backward ? true : (bool?)null,
+            v.Alignment,
+            v.Linetype,
+            v.LinetypeScale,
+            v.Lineweight,
+            v.Alpha,
+            v.Widths,
+            patternLines = v.PatternLines?.Select(l => new
+            {
+                l.Angle,
+                @base = new[] { l.Base.X, l.Base.Y },
+                offset = new[] { l.Offset.X, l.Offset.Y },
+                l.Dashes,
+            }),
+            gradient = v.Gradient is { } g
+                ? new
+                {
+                    name = g.Name,
+                    color1 = g.Color1,
+                    color2 = g.Color2,
+                    angle = g.Angle == 0 ? (double?)null : g.Angle,
+                    shift = g.Shift == 0 ? (double?)null : g.Shift,
+                    tint = g.Color2 is null ? g.Tint : (double?)null,
+                    mirrored = g.Mirrored ? true : (bool?)null,
+                }
+                : null,
+            paragraphs = v.Paragraphs?.Select(p => new
+            {
+                p.Indent,
+                p.Left,
+                p.Right,
+                p.Tabs,
+                p.TabSize,
+            }),
+            spans = v.Spans?.Select(s => new
+            {
+                s.Start,
+                s.Height,
+                widthFactor = s.WidthFactor == 1 ? (double?)null : s.WidthFactor,
+                s.Font,
+                bold = s.Bold ? true : (bool?)null,
+                italic = s.Italic ? true : (bool?)null,
+                s.Color,
+                underline = s.Underline ? true : (bool?)null,
+                overline = s.Overline ? true : (bool?)null,
+                strike = s.Strike ? true : (bool?)null,
+                oblique = s.Oblique == 0 ? (double?)null : s.Oblique,
+                tracking = s.Tracking == 1 ? (double?)null : s.Tracking,
+                verticalAlign = s.VerticalAlign == 0 ? (int?)null : s.VerticalAlign,
+                stack = s.Stack?.ToString(),
+                split = s.Stack is null ? (int?)null : s.Split,
+            }),
+        });
 }

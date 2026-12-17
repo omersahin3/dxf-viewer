@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using DxfViewer.Api.Data;
+using DxfViewer.Api.Database;
 using DxfViewer.Api.Hosting;
 using DxfViewer.Api.Services;
 using Microsoft.AspNetCore.Http.Features;
@@ -8,15 +8,17 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 // Masaüstü paketinde arayüz exe'nin içinden açılan klasördedir (AppContext.BaseDirectory).
-var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-{
-    Args = args,
-    ContentRootPath = Desktop.IsEnabled ? AppContext.BaseDirectory : null
-});
+var builder = WebApplication.CreateBuilder(
+    new WebApplicationOptions { Args = args, ContentRootPath = Desktop.IsEnabled ? AppContext.BaseDirectory : null }
+);
 if (Desktop.IsEnabled)
 {
     Desktop.Configure(builder.Configuration);
-    if (await Desktop.ShouldNotStartAsync(builder.Configuration)) return;
+    if (await Desktop.ShouldNotStartAsync(builder.Configuration))
+    {
+        return;
+    }
+
     Desktop.Prepare(builder.Configuration);
 }
 const string LocalRequestHeader = "X-Dxf-Viewer";
@@ -32,16 +34,26 @@ static void ConfigureJson(JsonSerializerOptions o)
     o.ReferenceHandler = ReferenceHandler.IgnoreCycles;
 }
 builder.Services.ConfigureHttpJsonOptions(o => ConfigureJson(o.SerializerOptions));
-builder.Services.AddControllers()
+builder
+    .Services.AddControllers()
     .AddJsonOptions(o => ConfigureJson(o.JsonSerializerOptions))
     // Hatalı istek (bozuk JSON, eksik parametre ya da dosya) diğer hatalar gibi { message, status } olarak döner.
-    .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ctx =>
-    {
-        var error = ctx.ModelState.Values.SelectMany(v => v.Errors)
-            .Select(e => e.ErrorMessage is { Length: > 0 } m ? m : e.Exception?.Message)
-            .FirstOrDefault(m => !string.IsNullOrEmpty(m));
-        return new BadRequestObjectResult(new { message = "İstek geçersiz" + (error is null ? "." : ": " + error), status = StatusCodes.Status400BadRequest });
-    });
+    .ConfigureApiBehaviorOptions(o =>
+        o.InvalidModelStateResponseFactory = ctx =>
+        {
+            var error = ctx
+                .ModelState.Values.SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage is { Length: > 0 } m ? m : e.Exception?.Message)
+                .FirstOrDefault(m => !string.IsNullOrEmpty(m));
+            return new BadRequestObjectResult(
+                new
+                {
+                    message = "İstek geçersiz" + (error is null ? "." : ": " + error),
+                    status = StatusCodes.Status400BadRequest,
+                }
+            );
+        }
+    );
 
 // Veriler SQLite veritabanında ve dosya klasöründe tutulur; varsayılan yer "data/viewer" klasörüdür
 // ("ConnectionStrings:DxfViewer", "Storage:LocalRoot", "Storage:CacheRoot" ile değiştirilebilir).
@@ -56,20 +68,28 @@ if (connection is null)
 }
 builder.Services.AddDbContext<DxfViewerDbContext>(o => o.UseSqlite(connection));
 
-builder.Services.AddSingleton<IFileStore>(new LocalFileStore(config["Storage:LocalRoot"] ?? Path.Combine(dataRoot, "files")));
+builder.Services.AddSingleton<IFileStore>(
+    new LocalFileStore(config["Storage:LocalRoot"] ?? Path.Combine(dataRoot, "files"))
+);
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton(new LocalUser(config["Viewer:UserName"] is { Length: > 0 } name ? name : Environment.UserName));
+builder.Services.AddSingleton(
+    new LocalUser(config["Viewer:UserName"] is { Length: > 0 } name ? name : Environment.UserName)
+);
 
 // Ayrıştırılmış DXF çizimlerinin disk kayıtları (türetilmiş veri; silinirse yeniden üretilir).
 var cacheRoot = config["Storage:CacheRoot"] ?? Path.Combine(dataRoot, "cache");
 builder.Services.AddSingleton(sp => new DxfCache(sp.GetRequiredService<ILogger<DxfCache>>(), cacheRoot));
+
 // SHX yazı tipleri: yazı tipi klasörü (Storage:FontsRoot), sonra bu bilgisayardaki AutoCAD kurulumlarınınkiler;
 // istenen yoksa Dxf:FontAlternate (AutoCAD'in FONTALT'ı).
 var fontsRoot = config["Storage:FontsRoot"] ?? Path.Combine(contentRoot, "data", "fonts");
-builder.Services.AddSingleton(sp => new ShxFontStore(sp.GetRequiredService<ILogger<ShxFontStore>>(),
-    [fontsRoot, .. ShxFontStore.AutoCadFolders()], config["Dxf:FontAlternate"]));
-builder.Services.AddSingleton<DxfPreparationQueue>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<DxfPreparationQueue>());
+builder.Services.AddSingleton(sp => new ShxFontStore(
+    sp.GetRequiredService<ILogger<ShxFontStore>>(),
+    [fontsRoot, .. ShxFontStore.AutoCadFolders()],
+    config["Dxf:FontAlternate"]
+));
+builder.Services.AddSingleton<DxfPreparationWorker>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<DxfPreparationWorker>());
 
 builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<FileService>();
@@ -84,24 +104,32 @@ var app = builder.Build();
 await DatabaseInitializer.InitializeAsync(app.Services);
 
 app.UseExceptionHandler();
-app.Use(async (ctx, next) =>
-{
-    var h = ctx.Response.Headers;
-    h["X-Content-Type-Options"] = "nosniff";
-    h["X-Frame-Options"] = "SAMEORIGIN";
-    h["Referrer-Policy"] = "no-referrer";
-    // Giriş yoktur; uygulama yalnızca bu bilgisayarda kullanılır. Değişiklik yapan API istekleri arayüzün gönderdiği
-    // başlığı taşımalıdır: başka bir sitedeki sayfa bu başlığı gönderemez (tarayıcının ön kontrolü engeller), bu yüzden
-    // açık bir web sayfası yerel uygulamada dosya yükleyemez ya da silemez.
-    if (ctx.Request.Path.StartsWithSegments("/api") && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method)
-        && ctx.Request.Headers[LocalRequestHeader] != "1")
+app.Use(
+    async (ctx, next) =>
     {
-        ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
-        await ctx.Response.WriteAsJsonAsync(new { message = "İstek reddedildi: yalnızca DXF Görüntüleyici arayüzünden yapılabilir." });
-        return;
+        var h = ctx.Response.Headers;
+        h["X-Content-Type-Options"] = "nosniff";
+        h["X-Frame-Options"] = "SAMEORIGIN";
+        h["Referrer-Policy"] = "no-referrer";
+        // Giriş yoktur; uygulama yalnızca bu bilgisayarda kullanılır. Değişiklik yapan API istekleri arayüzün gönderdiği
+        // başlığı taşımalıdır: başka bir sitedeki sayfa bu başlığı gönderemez (tarayıcının ön kontrolü engeller), bu yüzden
+        // açık bir web sayfası yerel uygulamada dosya yükleyemez ya da silemez.
+        if (
+            ctx.Request.Path.StartsWithSegments("/api")
+            && !HttpMethods.IsGet(ctx.Request.Method)
+            && !HttpMethods.IsHead(ctx.Request.Method)
+            && ctx.Request.Headers[LocalRequestHeader] != "1"
+        )
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await ctx.Response.WriteAsJsonAsync(
+                new { message = "İstek reddedildi: yalnızca DXF Görüntüleyici arayüzünden yapılabilir." }
+            );
+            return;
+        }
+        await next();
     }
-    await next();
-});
+);
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
@@ -126,11 +154,14 @@ app.MapFallback(async ctx =>
     else
     {
         ctx.Response.StatusCode = StatusCodes.Status404NotFound;
-        await ctx.Response.WriteAsync("Arayüz derlenmemiş. 'frontend' klasöründe 'npm run build' çalıştırın veya geliştirme sunucusunu kullanın.");
+        await ctx.Response.WriteAsync(
+            "Arayüz derlenmemiş. 'frontend' klasöründe 'npm run build' çalıştırın veya geliştirme sunucusunu kullanın."
+        );
     }
 });
 
 if (Desktop.IsEnabled)
+{
     app.Lifetime.ApplicationStarted.Register(() =>
     {
         var address = Desktop.Address(app.Configuration);
@@ -138,8 +169,12 @@ if (Desktop.IsEnabled)
         Console.WriteLine($"Veriler: {Desktop.DataFolder}");
         _ = Desktop.PrepareDrawingsAsync(app.Services);
         // Konsol penceresi yoktur: uygulama penceresi kapanınca sunucu da kapanır.
-        if (app.Configuration.GetValue("Desktop:OpenBrowser", true)) Desktop.OpenWindow(address, app.Lifetime.StopApplication);
+        if (app.Configuration.GetValue("Desktop:OpenBrowser", true))
+        {
+            Desktop.OpenWindow(address, app.Lifetime.StopApplication);
+        }
     });
+}
 
 app.Run();
 

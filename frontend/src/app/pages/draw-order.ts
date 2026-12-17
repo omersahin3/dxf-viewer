@@ -59,8 +59,10 @@ export class DrawOrder {
    */
   place(x0: number, y0: number, x1: number, y1: number, kind: OrderKind, key = 0): number {
     const { thin, area, areaKey, cols, rows } = this;
-    const c0 = cell(x0 * this.sx, cols), c1 = cell(x1 * this.sx, cols);
-    const r0 = cell(y0 * this.sy, rows), r1 = cell(y1 * this.sy, rows);
+    const c0 = cell(x0 * this.sx, cols),
+      c1 = cell(x1 * this.sx, cols);
+    const r0 = cell(y0 * this.sy, rows),
+      r1 = cell(y1 * this.sy, rows);
     let level = 0;
     for (let r = r0; r <= r1; r++)
       for (let c = r * cols + c0, end = r * cols + c1; c <= end; c++) {

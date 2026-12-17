@@ -70,7 +70,18 @@ export interface Markup {
 }
 
 /** İşaretleme araçları. */
-export type MarkupKind = 'pin' | 'line' | 'polyline' | 'rect' | 'circle' | 'cloud' | 'arrow' | 'freehand' | 'text' | 'dimension' | 'highlight';
+export type MarkupKind =
+  | 'pin'
+  | 'line'
+  | 'polyline'
+  | 'rect'
+  | 'circle'
+  | 'cloud'
+  | 'arrow'
+  | 'freehand'
+  | 'text'
+  | 'dimension'
+  | 'highlight';
 
 /** DXF yanıtlarında boş alanlar gönderilmez. */
 /** Tıklanan nesne (REQ-M05-23): tam geometrisiyle varlık, kaynağı ve ölçüleri (çizim biriminde). */
@@ -325,7 +336,14 @@ export interface DxfData {
   blockReferenceCount: number;
   bounds?: DxfBox | null;
   /** Katmanlar; renk ACI dizini ya da gerçek renk (16777216 + 0xRRGGBB), çizgi kalınlığı mm'nin yüzde biri (yoksa varsayılan). */
-  layers: { name: string; color: number; linetype?: string | null; lineweight?: number | null; alpha?: number | null; entityCount: number }[];
+  layers: {
+    name: string;
+    color: number;
+    linetype?: string | null;
+    lineweight?: number | null;
+    alpha?: number | null;
+    entityCount: number;
+  }[];
   /** Kesikli çizgi tiplerinin desenleri, çizim birimi: artı çizgi, eksi boşluk, 0 nokta. */
   linetypes?: Record<string, number[]> | null;
   /** Karmaşık çizgi tiplerinin şekil ve yazıları (çizgi tipinin adına göre). */
@@ -359,7 +377,13 @@ export interface DxfComparison {
   after: { fileId: number; version: number; fileName: string };
   /** İki dosya aynı paftanın sürümleri mi; değilse projedeki iki ayrı DXF karşılaştırılmıştır. */
   sameSheet?: boolean;
-  summary: { added: number; deleted: number; changed: number; unchanged: number; withoutGeometry: number };
+  summary: {
+    added: number;
+    deleted: number;
+    changed: number;
+    unchanged: number;
+    withoutGeometry: number;
+  };
   /** Görüntülenemeyen türlerdeki (ör. MULTILEADER) değişiklikler. */
   withoutGeometryTypes: { type: string; count: number }[];
   warnings: string[];

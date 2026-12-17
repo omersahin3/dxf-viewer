@@ -9,7 +9,9 @@ public static class ClockExtensions
 public sealed class AdjustableClock(DateTime startUtc) : TimeProvider
 {
     public DateTime Time { get; set; } = startUtc;
+
     public override DateTimeOffset GetUtcNow() => new(DateTime.SpecifyKind(Time, DateTimeKind.Utc));
+
     public void Advance(TimeSpan lifetime) => Time = Time.Add(lifetime);
 }
 

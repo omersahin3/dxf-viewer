@@ -17,7 +17,8 @@ public sealed class MarkupsController(MarkupService markups) : ControllerBase
     public Task<Markup> Add(int fileId, MarkupInput input) => markups.AddAsync(fileId, input);
 
     [HttpPatch("markups/{id:int}")]
-    public Task<Markup> SetResolved(int id, MarkupUpdateRequest request) => markups.SetResolvedAsync(id, request.IsResolved);
+    public Task<Markup> SetResolved(int id, MarkupUpdateRequest request) =>
+        markups.SetResolvedAsync(id, request.IsResolved);
 
     [HttpPut("markups/{id:int}/response")]
     public Task<Markup> Respond(int id, MarkupResponseRequest request) => markups.RespondAsync(id, request.Text);

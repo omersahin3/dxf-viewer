@@ -42,19 +42,25 @@ export class ProjectPage implements OnInit {
   protected editName = '';
 
   protected readonly currentFiles = computed(() => this.files().filter((d) => d.isCurrent));
-  protected readonly shownFiles = computed(() => (this.showOldVersions() ? this.files() : this.currentFiles()));
+  protected readonly shownFiles = computed(() =>
+    this.showOldVersions() ? this.files() : this.currentFiles(),
+  );
   protected readonly oldCount = computed(() => this.files().length - this.currentFiles().length);
   /** Projedeki disiplinler ve güncel pafta sayıları (özet şeridi). */
   protected readonly summary = computed(() => {
     const counts = new Map<string, number>();
-    for (const d of this.currentFiles()) counts.set(d.discipline, (counts.get(d.discipline) ?? 0) + 1);
+    for (const d of this.currentFiles())
+      counts.set(d.discipline, (counts.get(d.discipline) ?? 0) + 1);
     return this.disciplines()
       .filter((t) => counts.has(t.code))
       .map((t) => ({ ...t, count: counts.get(t.code)! }));
   });
 
   async ngOnInit() {
-    this.api.disciplines().then((l) => this.disciplines.set(l)).catch(() => undefined);
+    this.api
+      .disciplines()
+      .then((l) => this.disciplines.set(l))
+      .catch(() => undefined);
     await this.load();
   }
 
@@ -73,7 +79,10 @@ export class ProjectPage implements OnInit {
   /** Arka planda hazırlanan DXF'ler bitene kadar dosya listesi birkaç saniyede bir yenilenir. */
   private watchReadiness() {
     clearTimeout(this.readinessTimer);
-    if (!this.files().some((d) => d.viewerReadiness === 'Queued' || d.viewerReadiness === 'Preparing')) return;
+    if (
+      !this.files().some((d) => d.viewerReadiness === 'Queued' || d.viewerReadiness === 'Preparing')
+    )
+      return;
     this.readinessTimer = setTimeout(async () => {
       try {
         this.files.set(await this.api.files(Number(this.id())));
@@ -93,7 +102,13 @@ export class ProjectPage implements OnInit {
     const key = sheetKey(d.fileName);
     return (
       !!d.hasDxf &&
-      this.files().some((x) => x.hasDxf && x.version < d.version && x.discipline === d.discipline && sheetKey(x.fileName) === key)
+      this.files().some(
+        (x) =>
+          x.hasDxf &&
+          x.version < d.version &&
+          x.discipline === d.discipline &&
+          sheetKey(x.fileName) === key,
+      )
     );
   }
 
@@ -114,7 +129,13 @@ export class ProjectPage implements OnInit {
 
   protected async removeProject() {
     const p = this.project();
-    if (!p || !confirm(`"${p.name}" projesi bütün dosyaları, sürümleri ve notlarıyla silinsin mi? Bu işlem geri alınamaz.`)) return;
+    if (
+      !p ||
+      !confirm(
+        `"${p.name}" projesi bütün dosyaları, sürümleri ve notlarıyla silinsin mi? Bu işlem geri alınamaz.`,
+      )
+    )
+      return;
     try {
       await this.api.deleteProject(p.id);
       this.message.success(`${p.name} silindi.`);
@@ -154,7 +175,10 @@ export class ProjectPage implements OnInit {
         const r = await this.api.uploadFile(Number(this.id()), d);
         success++;
         if (r.warning) notes.push({ fileName: r.fileName, text: r.warning, error: false });
-        else this.message.success(`${r.fileName} yüklendi${r.version > 1 ? ` (sürüm ${r.version})` : ''}.`);
+        else
+          this.message.success(
+            `${r.fileName} yüklendi${r.version > 1 ? ` (sürüm ${r.version})` : ''}.`,
+          );
       } catch (e) {
         notes.push({ fileName: d.name, text: errorMessage(e), error: true });
       }
@@ -173,9 +197,10 @@ export class ProjectPage implements OnInit {
   }
 
   protected async removeFile(d: ProjectFile) {
-    const text = d.isCurrent && d.version > 1
-      ? `${d.fileName} (sürüm ${d.version}) notlarıyla silinsin mi? Paftanın önceki sürümü güncel olur.`
-      : `${d.fileName} (sürüm ${d.version}) notlarıyla silinsin mi?`;
+    const text =
+      d.isCurrent && d.version > 1
+        ? `${d.fileName} (sürüm ${d.version}) notlarıyla silinsin mi? Paftanın önceki sürümü güncel olur.`
+        : `${d.fileName} (sürüm ${d.version}) notlarıyla silinsin mi?`;
     if (!confirm(text)) return;
     try {
       await this.api.deleteFile(d.id);

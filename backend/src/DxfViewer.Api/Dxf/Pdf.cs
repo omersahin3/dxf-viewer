@@ -10,7 +10,8 @@ public sealed record PdfInfo(
     bool IsEncrypted,
     int? PdfAPart,
     string? PdfAConformance,
-    int EstimatedPageCount);
+    int EstimatedPageCount
+);
 
 /// <summary>
 /// PDF dosyasının yapısal ön incelemesi: başlık, sürüm, şifreleme ve XMP içindeki PDF/A tanımlayıcısı
@@ -56,9 +57,20 @@ public static partial class PdfInspector
             var total = previous + loaded;
             var text = Encoding.Latin1.GetString(buffer, 0, total);
 
-            if (!isEncrypted && PasswordPattern().IsMatch(text)) isEncrypted = true;
-            if (part is null && PdfAPartPattern().Match(text) is { Success: true } mp) part = mp.Groups[1].Value[0] - '0';
-            if (conformance is null && PdfAConformancePattern().Match(text) is { Success: true } cm) conformance = cm.Groups[1].Value.ToUpperInvariant();
+            if (!isEncrypted && PasswordPattern().IsMatch(text))
+            {
+                isEncrypted = true;
+            }
+
+            if (part is null && PdfAPartPattern().Match(text) is { Success: true } mp)
+            {
+                part = mp.Groups[1].Value[0] - '0';
+            }
+
+            if (conformance is null && PdfAConformancePattern().Match(text) is { Success: true } cm)
+            {
+                conformance = cm.Groups[1].Value.ToUpperInvariant();
+            }
             // Tamamı önceki parçadan taşınan örtüşme bölgesinde kalan eşleşmeler zaten sayıldı.
             page += PagePattern().Matches(text).Count(m => m.Index + m.Length > previous);
             end = text;

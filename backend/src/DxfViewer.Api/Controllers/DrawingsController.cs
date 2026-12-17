@@ -15,7 +15,7 @@ public sealed class DrawingsController(DrawingService drawings) : ControllerBase
     /// <summary>Görüntüleyici yanıtları milyonlarca varlık içerebilir; boş alanlar yazılmaz.</summary>
     private static readonly JsonSerializerOptions CompactJson = new(JsonSerializerDefaults.Web)
     {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
     /// <summary>2B görüntüleyici için DXF geometrisi; büyük çizimlerde yalnızca özet (varlıklar <see cref="Entities"/> ile).</summary>
@@ -30,9 +30,14 @@ public sealed class DrawingsController(DrawingService drawings) : ControllerBase
 
     /// <summary>Görünür alandaki varlıklar (çizim koordinatında alan ve bir ekran pikselinin boyu).</summary>
     [HttpGet("dxf/entities")]
-    public async Task<JsonResult> Entities(int id, [BindRequired] double minX, [BindRequired] double minY,
-        [BindRequired] double maxX, [BindRequired] double maxY, [BindRequired] double pixel) =>
-        Compact(await drawings.EntitiesAsync(id, minX, minY, maxX, maxY, pixel));
+    public async Task<JsonResult> Entities(
+        int id,
+        [BindRequired] double minX,
+        [BindRequired] double minY,
+        [BindRequired] double maxX,
+        [BindRequired] double maxY,
+        [BindRequired] double pixel
+    ) => Compact(await drawings.EntitiesAsync(id, minX, minY, maxX, maxY, pixel));
 
     /// <summary>Tıklanan nesne; nesne yoksa 204.</summary>
     [HttpPost("dxf/pick")]

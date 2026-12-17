@@ -34,7 +34,10 @@ public class ViewerSampleTests
         // Panolar PAFTA katmanındaki çerçeveleriyle pafta listesinde, başlıklarıyla ve çizimdeki sırayla görünür.
         var regions = new DxfView(d).Regions;
         Assert.Equal(drawing.Panels.Select(p => p.Title), regions.Select(r => r.Name));
-        Assert.Equal(drawing.Panels.Select(p => (p.MinX, p.MinY, p.MaxX, p.MaxY)), regions.Select(r => (r.MinX, r.MinY, r.MaxX, r.MaxY)));
+        Assert.Equal(
+            drawing.Panels.Select(p => (p.MinX, p.MinY, p.MaxX, p.MaxY)),
+            regions.Select(r => (r.MinX, r.MinY, r.MaxX, r.MaxY))
+        );
     }
 
     [Theory]
@@ -65,8 +68,13 @@ public class ViewerSampleTests
         Assert.Contains(d.Entities, v => v.Type == "TEXT" && v.WidthFactor is > 1);
         Assert.Contains(d.Entities, v => v.Bold);
         Assert.Contains(d.Entities, v => v.Italic);
-        Assert.Equal(Enumerable.Range(1, 9), d.Entities.Where(v => v.Type == "MTEXT" && v.Attachment is not null)
-            .Select(v => v.Attachment!.Value).Distinct().Order());
+        Assert.Equal(
+            Enumerable.Range(1, 9),
+            d.Entities.Where(v => v.Type == "MTEXT" && v.Attachment is not null)
+                .Select(v => v.Attachment!.Value)
+                .Distinct()
+                .Order()
+        );
         Assert.Contains(d.Entities, v => v.Spans is { Count: > 3 });
         Assert.Contains(d.Entities, v => v.Paragraphs?.Any(p => p.Tabs.Count > 0) == true);
         Assert.Contains(d.Entities, v => v.Paragraphs?.Any(p => p.Indent != 0) == true);
@@ -78,9 +86,15 @@ public class ViewerSampleTests
         var d = Parse("MIM-03.pdf");
         Assert.True(d.LineweightDisplay);
         foreach (var name in new[] { "DASHED", "CENTER", "HIDDEN", "PHANTOM", "DOT", "DASHDOT" })
+        {
             Assert.True(d.Linetypes.ContainsKey(name), name);
+        }
+
         foreach (var name in new[] { "GAZ", "SICAK_SU", "ZIGZAG", "BATTING", "TRACKS" })
+        {
             Assert.True(d.LinetypeShapes.ContainsKey(name), name);
+        }
+
         Assert.Contains(d.Entities, v => v.Lineweight is >= 100);
         Assert.Contains(d.Entities, v => v.Widths is { Count: > 0 });
         Assert.True(d.Entities.Select(v => v.Color).Distinct().Count() > 255);
@@ -104,8 +118,22 @@ public class ViewerSampleTests
     {
         var d = Parse("MIM-05.pdf");
         var types = Types(d);
-        foreach (var type in new[] { "INSERT", "DIMENSION", "ARC_DIMENSION", "LARGE_RADIAL_DIMENSION", "LEADER", "MULTILEADER", "ACAD_TABLE", "OLE2FRAME" })
+        foreach (
+            var type in new[]
+            {
+                "INSERT",
+                "DIMENSION",
+                "ARC_DIMENSION",
+                "LARGE_RADIAL_DIMENSION",
+                "LEADER",
+                "MULTILEADER",
+                "ACAD_TABLE",
+                "OLE2FRAME",
+            }
+        )
+        {
             Assert.Contains(type, types);
+        }
         // Her kayıt çizime açılır (boş kalan yok): ölçü blokları, tablolar, öncüler, OLE resmi.
         Assert.All(d.Objects, o => Assert.True(o.Count > 0, $"{o.Type} {o.Handle:X}"));
         Assert.Contains(d.Entities, v => v.Text == "SALON");
@@ -120,7 +148,9 @@ public class ViewerSampleTests
         var d = Parse("MIM-06.pdf");
         var types = Types(d);
         foreach (var type in new[] { "SPLINE", "ELLIPSE", "REGION", "3DSOLID" })
+        {
             Assert.Contains(type, types);
+        }
         // Üstten bakışta düşey kenarlar noktaya iner ve çizilmez: bölge 4 doğru + çember, kutu 8 doğru, silindir 2 çember.
         Assert.Equal([5, 8, 2], d.Objects.Where(o => o.Type is "REGION" or "3DSOLID").Select(o => o.Count));
 
@@ -147,7 +177,10 @@ public class ViewerSampleTests
         var deleted = Assert.Single(c.Changes, x => x.Kind == DxfChangeKind.Deleted);
         Assert.Equal("D_DOLAP", deleted.Before!.Value.BlockName);
         // Değişen: kaydırılan bölme, iki mahal yazısı, banyo taraması, sürüm yazısı.
-        Assert.Equal(["HATCH", "LWPOLYLINE", "MTEXT", "MTEXT", "TEXT"], c.Changes.Where(x => x.Kind == DxfChangeKind.Changed).Select(x => x.Type).Order());
+        Assert.Equal(
+            ["HATCH", "LWPOLYLINE", "MTEXT", "MTEXT", "TEXT"],
+            c.Changes.Where(x => x.Kind == DxfChangeKind.Changed).Select(x => x.Type).Order()
+        );
         Assert.Empty(c.Warnings);
         Assert.NotEmpty(c.Areas);
     }

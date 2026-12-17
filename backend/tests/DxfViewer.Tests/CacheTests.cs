@@ -8,34 +8,49 @@ namespace DxfViewer.Tests;
 
 public sealed class CacheTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "dxf-viewer-cache-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(
+        Path.GetTempPath(),
+        "dxf-viewer-cache-" + Guid.NewGuid().ToString("N")
+    );
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, true); } catch (IOException) { }
+        try
+        {
+            Directory.Delete(_root, true);
+        }
+        catch (IOException) { }
     }
 
     /// <summary>Tüm isteğe bağlı alanları kullanan çizim: renk, kapalı çizgi, yay açıları, dönük yazı, tarama halkaları ve deseni.</summary>
     private static readonly byte[] MixedDxf = Encoding.UTF8.GetBytes(
-        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n" +
-        "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nYAPI\n62\n-3\n70\n1\n0\nENDTAB\n0\nENDSEC\n" +
-        "0\nSECTION\n2\nENTITIES\n" +
-        "0\nLWPOLYLINE\n8\nYAPI\n62\n5\n70\n1\n10\n0\n20\n0\n10\n18\n20\n0\n10\n18\n20\n20\n10\n0\n20\n20\n" +
-        "0\nARC\n8\nKAPI\n10\n1\n20\n2\n40\n0.9\n50\n0\n51\n90\n" +
-        "0\nTEXT\n8\nMAHAL\n10\n3\n20\n4\n40\n0.3\n50\n30\n1\nSALON 31,6 m²\n" +
-        "0\nHATCH\n8\nT\n2\nANSI31\n70\n0\n91\n2\n" +
-        "92\n3\n72\n0\n73\n1\n93\n4\n10\n0\n20\n0\n10\n10\n20\n0\n10\n10\n20\n10\n10\n0\n20\n10\n97\n0\n" +
-        "92\n2\n72\n0\n73\n1\n93\n3\n10\n2\n20\n2\n10\n4\n20\n2\n10\n3\n20\n4\n97\n0\n75\n0\n" +
-        "0\nENDSEC\n0\nEOF\n");
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n"
+            + "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nYAPI\n62\n-3\n70\n1\n0\nENDTAB\n0\nENDSEC\n"
+            + "0\nSECTION\n2\nENTITIES\n"
+            + "0\nLWPOLYLINE\n8\nYAPI\n62\n5\n70\n1\n10\n0\n20\n0\n10\n18\n20\n0\n10\n18\n20\n20\n10\n0\n20\n20\n"
+            + "0\nARC\n8\nKAPI\n10\n1\n20\n2\n40\n0.9\n50\n0\n51\n90\n"
+            + "0\nTEXT\n8\nMAHAL\n10\n3\n20\n4\n40\n0.3\n50\n30\n1\nSALON 31,6 m²\n"
+            + "0\nHATCH\n8\nT\n2\nANSI31\n70\n0\n91\n2\n"
+            + "92\n3\n72\n0\n73\n1\n93\n4\n10\n0\n20\n0\n10\n10\n20\n0\n10\n10\n20\n10\n10\n0\n20\n10\n97\n0\n"
+            + "92\n2\n72\n0\n73\n1\n93\n3\n10\n2\n20\n2\n10\n4\n20\n2\n10\n3\n20\n4\n97\n0\n75\n0\n"
+            + "0\nENDSEC\n0\nEOF\n"
+    );
 
     private static void AssertSameDrawing(DxfDrawing a, DxfDrawing b)
     {
-        Assert.Equal((a.Version, a.Unit, a.UnsupportedEntityCount, a.BlockReferenceCount), (b.Version, b.Unit, b.UnsupportedEntityCount, b.BlockReferenceCount));
-        Assert.Equal(a.Layers.Select(k => (k.Name, k.Color, k.IsOff, k.IsFrozen)), b.Layers.Select(k => (k.Name, k.Color, k.IsOff, k.IsFrozen)));
+        Assert.Equal(
+            (a.Version, a.Unit, a.UnsupportedEntityCount, a.BlockReferenceCount),
+            (b.Version, b.Unit, b.UnsupportedEntityCount, b.BlockReferenceCount)
+        );
+        Assert.Equal(
+            a.Layers.Select(k => (k.Name, k.Color, k.IsOff, k.IsFrozen)),
+            b.Layers.Select(k => (k.Name, k.Color, k.IsOff, k.IsFrozen))
+        );
         Assert.Equal(a.Entities.Count, b.Entities.Count);
         for (var i = 0; i < a.Entities.Count; i++)
         {
-            DxfEntity x = a.Entities[i], y = b.Entities[i];
+            DxfEntity x = a.Entities[i],
+                y = b.Entities[i];
             Assert.Equal(x with { Points = [], Rings = null }, y with { Points = [], Rings = null });
             Assert.Equal(x.Points, y.Points);
             Assert.Equal(x.Rings ?? [], y.Rings ?? []);
@@ -71,7 +86,11 @@ public sealed class CacheTests : IDisposable
 
     private static async Task WaitUntil(Func<bool> condition)
     {
-        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(25);
+        for (var i = 0; i < 200 && !condition(); i++)
+        {
+            await Task.Delay(25);
+        }
+
         Assert.True(condition(), "Beklenen durum 5 sn içinde oluşmadı.");
     }
 
@@ -112,21 +131,31 @@ public sealed class CacheTests : IDisposable
     {
         var store = new LocalFileStore(Path.Combine(_root, "files"));
         var cache = new DxfCache(NullLogger<DxfCache>.Instance, Path.Combine(_root, "onbellek"));
-        var queue = new DxfPreparationQueue(cache, store, NullLogger<DxfPreparationQueue>.Instance);
+        var queue = new DxfPreparationWorker(cache, store, NullLogger<DxfPreparationWorker>.Instance);
         await queue.StartAsync(CancellationToken.None);
         try
         {
             async Task<ProjectFile> Upload(int id, string name, byte[] content)
             {
                 var k = await store.SaveAsync(new MemoryStream(content), "test", Path.GetExtension(name));
-                return new ProjectFile { Id = id, FileName = name, Sha256 = k.Sha256, StorageKey = k.Key };
+                return new ProjectFile
+                {
+                    Id = id,
+                    FileName = name,
+                    Sha256 = k.Sha256,
+                    StorageKey = k.Key,
+                };
             }
             var valid = await Upload(1, "VAZ-01.dxf", MixedDxf);
             var corrupt = await Upload(2, "VAZ-02.dxf", "bu bir dxf degil\nx\n"u8.ToArray());
             var pdf = await Upload(3, "MIM-01.pdf", SampleFiles.Pdf("a", "b"));
             // PDF/A'dan çıkarılan DXF: hazırlık gömülü DXF'in özetiyle yapılır.
             var project = await Upload(4, "STA-01.pdf", SampleFiles.Pdf("a", "b"));
-            var embedded = await store.SaveAsync(new MemoryStream(SampleFiles.Dxf(new DxfSampleOptions { BuildingWidth = 11 })), "test", ".dxf");
+            var embedded = await store.SaveAsync(
+                new MemoryStream(SampleFiles.Dxf(new DxfSampleOptions { BuildingWidth = 11 })),
+                "test",
+                ".dxf"
+            );
             project.EmbeddedDxfKey = embedded.Key;
             project.EmbeddedDxfSha256 = embedded.Sha256;
             queue.Add(valid);
@@ -135,8 +164,11 @@ public sealed class CacheTests : IDisposable
             queue.Add(project);
 
             Assert.Null(queue.GetStatus(pdf.Id, pdf.DxfSha256));
-            await WaitUntil(() => cache.ExistsOnDisk(valid.Sha256) && cache.ExistsOnDisk(embedded.Sha256) &&
-                                  queue.GetStatus(corrupt.Id, corrupt.DxfSha256)?.Error is not null);
+            await WaitUntil(() =>
+                cache.ExistsOnDisk(valid.Sha256)
+                && cache.ExistsOnDisk(embedded.Sha256)
+                && queue.GetStatus(corrupt.Id, corrupt.DxfSha256)?.Error is not null
+            );
             Assert.Equal(DxfReadiness.Ready, queue.GetStatus(valid.Id, valid.DxfSha256)!.Status);
             Assert.Equal(DxfReadiness.Ready, queue.GetStatus(project.Id, project.DxfSha256)!.Status);
             var h = queue.GetStatus(corrupt.Id, corrupt.DxfSha256)!;

@@ -8,14 +8,18 @@ public class DxfTrueColorTests
 {
     /// <summary>Katmanlar: BEJ gerçek renkli (en yakın ACI 254), KAPALI gerçek renkli ve kapalı, DUVAR yalnızca ACI.</summary>
     private const string Tables =
-        "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n" +
-        "0\nLAYER\n2\nBEJ\n70\n0\n62\n254\n420\n15848371\n6\nCONTINUOUS\n" +
-        "0\nLAYER\n2\nKAPALI\n70\n0\n62\n-5\n420\n255\n6\nCONTINUOUS\n" +
-        "0\nLAYER\n2\nDUVAR\n70\n0\n62\n3\n6\nCONTINUOUS\n" +
-        "0\nENDTAB\n0\nENDSEC\n";
+        "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n"
+        + "0\nLAYER\n2\nBEJ\n70\n0\n62\n254\n420\n15848371\n6\nCONTINUOUS\n"
+        + "0\nLAYER\n2\nKAPALI\n70\n0\n62\n-5\n420\n255\n6\nCONTINUOUS\n"
+        + "0\nLAYER\n2\nDUVAR\n70\n0\n62\n3\n6\nCONTINUOUS\n"
+        + "0\nENDTAB\n0\nENDSEC\n";
 
     private static DxfDrawing Read(string entities, string blocks = "") =>
-        DxfParser.Parse(new MemoryStream(Encoding.UTF8.GetBytes(Tables + blocks + "0\nSECTION\n2\nENTITIES\n" + entities + "0\nENDSEC\n0\nEOF\n")));
+        DxfParser.Parse(
+            new MemoryStream(
+                Encoding.UTF8.GetBytes(Tables + blocks + "0\nSECTION\n2\nENTITIES\n" + entities + "0\nENDSEC\n0\nEOF\n")
+            )
+        );
 
     private static string Line(string layer, string extra = "", string handle = "A1") =>
         $"0\nLINE\n5\n{handle}\n8\n{layer}\n{extra}10\n0\n20\n0\n11\n100\n21\n0\n";
@@ -25,16 +29,21 @@ public class DxfTrueColorTests
     {
         var c = Read("");
         Assert.Equal(
-            [("BEJ", DxfColor.FromRgb(0xF1D3B3), false), ("DUVAR", 3, false), ("KAPALI", DxfColor.FromRgb(0x0000FF), true)],
-            c.Layers.Select(k => (k.Name, k.Color, k.IsOff)).Order());
+            [
+                ("BEJ", DxfColor.FromRgb(0xF1D3B3), false),
+                ("DUVAR", 3, false),
+                ("KAPALI", DxfColor.FromRgb(0x0000FF), true),
+            ],
+            c.Layers.Select(k => (k.Name, k.Color, k.IsOff)).Order()
+        );
         Assert.True(DxfColor.IsTrueColor(c.Layers[0].Color));
         Assert.False(DxfColor.IsTrueColor(3));
     }
 
     [Theory]
-    [InlineData("62\n251\n420\n6513766\n", 0x1000000 | 0x636466)]   // gerçek renk en yakın ACI'nin yerine geçer
+    [InlineData("62\n251\n420\n6513766\n", 0x1000000 | 0x636466)] // gerçek renk en yakın ACI'nin yerine geçer
     [InlineData("62\n5\n", 5)]
-    [InlineData("420\n33488896\n", 0x1000000 | 0xFF0000)]           // üst bayt yok sayılır
+    [InlineData("420\n33488896\n", 0x1000000 | 0xFF0000)] // üst bayt yok sayılır
     [InlineData("", null)]
     public void Entity_true_color_wins_over_its_nearest_aci(string extra, int? color)
     {
@@ -42,7 +51,9 @@ public class DxfTrueColorTests
     }
 
     private static string Block(string content) =>
-        "0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n8\n0\n2\nKAPI\n70\n0\n10\n0\n20\n0\n" + content + "0\nENDBLK\n8\n0\n0\nENDSEC\n";
+        "0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n8\n0\n2\nKAPI\n70\n0\n10\n0\n20\n0\n"
+        + content
+        + "0\nENDBLK\n8\n0\n0\nENDSEC\n";
 
     /// <summary>
     /// Bloktaki "bloğa göre" çizgi referansın gerçek rengini alır; 0 katmanındaki "katmana göre" çizgi referansın
@@ -67,7 +78,8 @@ public class DxfTrueColorTests
         Assert.Equal("KIRMIZI MAVİ YEŞİL", v.Text);
         Assert.Equal(
             [DxfColor.FromRgb(0xFF0000), null, DxfColor.FromRgb(0x0000FF), null, DxfColor.FromRgb(0x1FE072)],
-            v.Spans!.Select(s => s.Color));
+            v.Spans!.Select(s => s.Color)
+        );
 
         // Yazının kendi rengiyle aynı \c kodu bölüm açmaz.
         Assert.Null(Read(MText("{\\c255;KIRMIZI}", "420\n16711680\n")).Entities[0].Spans);

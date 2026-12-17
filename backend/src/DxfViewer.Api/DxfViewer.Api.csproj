@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
   </ItemGroup>
@@ -18,19 +17,35 @@
   </PropertyGroup>
 
   <!-- Web SDK içerik dosyalarını (wwwroot, appsettings) tek dosyanın dışında bırakır; masaüstü paketinde exe'ye gömülür. -->
-  <Target Name="EmbedDesktopContent" BeforeTargets="_ComputeFilesToBundle" Condition="'$(DesktopPackage)' == 'true'">
+  <Target
+    Name="EmbedDesktopContent"
+    BeforeTargets="_ComputeFilesToBundle"
+    Condition="'$(DesktopPackage)' == 'true'"
+  >
     <ItemGroup>
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'appsettings.Development.json'" />
+      <ResolvedFileToPublish
+        Remove="@(ResolvedFileToPublish)"
+        Condition="'%(Filename)%(Extension)' == 'appsettings.Development.json'"
+      />
       <ResolvedFileToPublish>
         <ExcludeFromSingleFile>false</ExcludeFromSingleFile>
       </ResolvedFileToPublish>
       <!-- Derlenmiş Angular arayüzü statik web varlığı olarak ayrıca kopyalanır; exe'ye ayrıca eklenir. -->
       <DesktopUi Include="$(MSBuildProjectDirectory)\wwwroot\**\*" />
-      <ResolvedFileToPublish Include="@(DesktopUi)" RelativePath="wwwroot\%(RecursiveDir)%(Filename)%(Extension)"
-                             CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="false" />
+      <ResolvedFileToPublish
+        Include="@(DesktopUi)"
+        RelativePath="wwwroot\%(RecursiveDir)%(Filename)%(Extension)"
+        CopyToPublishDirectory="PreserveNewest"
+        ExcludeFromSingleFile="false"
+      />
       <!-- package.ps1 -SampleData: ilk açılışta veri klasörüne çıkarılan örnek veri arşivi (bkz. Desktop.InstallSampleData). -->
-      <ResolvedFileToPublish Include="$(DesktopSampleData)" RelativePath="sample-data.zip" CopyToPublishDirectory="PreserveNewest"
-                             ExcludeFromSingleFile="false" Condition="'$(DesktopSampleData)' != ''" />
+      <ResolvedFileToPublish
+        Include="$(DesktopSampleData)"
+        RelativePath="sample-data.zip"
+        CopyToPublishDirectory="PreserveNewest"
+        ExcludeFromSingleFile="false"
+        Condition="'$(DesktopSampleData)' != ''"
+      />
     </ItemGroup>
   </Target>
 
@@ -39,5 +54,4 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
-
 </Project>

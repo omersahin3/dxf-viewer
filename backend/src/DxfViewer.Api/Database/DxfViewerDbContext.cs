@@ -2,7 +2,7 @@ using DxfViewer.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace DxfViewer.Api.Data;
+namespace DxfViewer.Api.Database;
 
 public class DxfViewerDbContext(DbContextOptions<DxfViewerDbContext> options) : DbContext(options)
 {
@@ -14,10 +14,10 @@ public class DxfViewerDbContext(DbContextOptions<DxfViewerDbContext> options) : 
     /// Tüm tarihler UTC saklanır ve UTC olarak okunur. SQLite tarih türünü tutmadığından okunan değerler açıkça UTC
     /// işaretlenir; aksi hâlde JSON'a saat dilimi bilgisi olmadan yazılır.
     /// </summary>
-    protected override void ConfigureConventions(ModelConfigurationBuilder c)
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        c.Properties<DateTime>().HaveConversion<UtcConverter>();
-        c.Properties<DateTime?>().HaveConversion<NullableUtcConverter>();
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcConverter>();
     }
 
     private sealed class UtcConverter() : ValueConverter<DateTime, DateTime>(
@@ -28,11 +28,11 @@ public class DxfViewerDbContext(DbContextOptions<DxfViewerDbContext> options) : 
         v => v == null ? v : v.Value.Kind == DateTimeKind.Utc ? v : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc),
         v => v == null ? v : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc));
 
-    protected override void OnModelCreating(ModelBuilder b)
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        b.Entity<Project>().HasMany(x => x.Files).WithOne().HasForeignKey(d => d.ProjectId);
-        b.Entity<ProjectFile>().HasIndex(x => new { x.ProjectId, x.Discipline, x.Version });
-        b.Entity<Markup>().HasIndex(x => x.FileId);
-        b.Entity<Markup>().HasIndex(x => x.ProjectId);
+        modelBuilder.Entity<Project>().HasMany(x => x.Files).WithOne().HasForeignKey(d => d.ProjectId);
+        modelBuilder.Entity<ProjectFile>().HasIndex(x => new { x.ProjectId, x.Discipline, x.Version });
+        modelBuilder.Entity<Markup>().HasIndex(x => x.FileId);
+        modelBuilder.Entity<Markup>().HasIndex(x => x.ProjectId);
     }
 }

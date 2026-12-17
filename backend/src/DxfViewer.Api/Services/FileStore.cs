@@ -28,7 +28,12 @@ public sealed class LocalFileStore : IFileStore
         Directory.CreateDirectory(_root);
     }
 
-    public async Task<StoredFile> SaveAsync(Stream content, string prefix, string extension, CancellationToken ct = default)
+    public async Task<StoredFile> SaveAsync(
+        Stream content,
+        string prefix,
+        string extension,
+        CancellationToken ct = default
+    )
     {
         var key = $"{prefix.Trim('/')}/{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
         var path = ResolvePath(key);
@@ -39,7 +44,14 @@ public sealed class LocalFileStore : IFileStore
         var buffer = new byte[81920];
         try
         {
-            await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, buffer.Length, useAsync: true);
+            await using var target = new FileStream(
+                path,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                buffer.Length,
+                useAsync: true
+            );
             int n;
             while ((n = await content.ReadAsync(buffer, ct)) > 0)
             {
@@ -51,7 +63,12 @@ public sealed class LocalFileStore : IFileStore
         catch
         {
             // Kaynak okunurken hata (ör. bozuk sıkıştırılmış veri, bağlantı kopması): yarım nesne bırakılmaz.
-            try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            try
+            {
+                File.Delete(path);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
             throw;
         }
         return new StoredFile(key, size, Convert.ToHexStringLower(sha.GetHashAndReset()));
@@ -65,7 +82,10 @@ public sealed class LocalFileStore : IFileStore
     {
         var path = Path.GetFullPath(Path.Combine(_root, key));
         if (!path.StartsWith(_root, StringComparison.OrdinalIgnoreCase))
+        {
             throw new UnauthorizedAccessException("Geçersiz depolama anahtarı.");
+        }
+
         return path;
     }
 }

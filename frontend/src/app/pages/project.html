@@ -10,8 +10,17 @@
       <a routerLink="/" class="small">← Projeler</a>
       @if (renaming()) {
         <form class="row" style="margin-top: 6px" (ngSubmit)="rename()">
-          <input type="text" [(ngModel)]="editName" name="name" aria-label="Proje adı" maxlength="200" style="width: 360px" />
-          <button class="btn small primary" type="submit" [disabled]="!editName.trim()">Kaydet</button>
+          <input
+            type="text"
+            [(ngModel)]="editName"
+            name="name"
+            aria-label="Proje adı"
+            maxlength="200"
+            style="width: 360px"
+          />
+          <button class="btn small primary" type="submit" [disabled]="!editName.trim()">
+            Kaydet
+          </button>
           <button class="btn small" type="button" (click)="renaming.set(false)">Vazgeç</button>
         </form>
       } @else {
@@ -25,15 +34,22 @@
     </div>
   </div>
 
-  <label class="drop-zone" [class.drag-over]="dragging()" (dragover)="dragOver($event, true)" (dragleave)="dragOver($event, false)" (drop)="drop($event)">
+  <label
+    class="drop-zone"
+    [class.drag-over]="dragging()"
+    (dragover)="dragOver($event, true)"
+    (dragleave)="dragOver($event, false)"
+    (drop)="drop($event)"
+  >
     <input type="file" multiple accept=".dxf,.pdf" (change)="filesSelected($event)" hidden />
     @if (uploading(); as u) {
       <span class="loading" style="padding: 0">Yükleniyor: {{ u }}</span>
     } @else {
       <strong>DXF ya da PDF paftalarını buraya sürükleyin veya seçin</strong>
       <span class="small muted">
-        Disiplin dosya adının önekinden belirlenir (MIM-, VAZ-, STA-, ELK-, MEK-, APL-). Aynı paftanın yeni sürümü için adın sonuna -R1, -R2 ya da
-        -Revize ekleyin. PDF'e gömülü DXF varsa çizim ondan açılır.
+        Disiplin dosya adının önekinden belirlenir (MIM-, VAZ-, STA-, ELK-, MEK-, APL-). Aynı
+        paftanın yeni sürümü için adın sonuna -R1, -R2 ya da -Revize ekleyin. PDF'e gömülü DXF varsa
+        çizim ondan açılır.
       </span>
     }
   </label>
@@ -54,24 +70,48 @@
       </div>
       @if (oldCount() > 0) {
         <label class="checkbox small">
-          <input type="checkbox" [ngModel]="showOldVersions()" (ngModelChange)="showOldVersions.set($event)" /> Eski sürümleri göster ({{ oldCount() }})
+          <input
+            type="checkbox"
+            [ngModel]="showOldVersions()"
+            (ngModelChange)="showOldVersions.set($event)"
+          />
+          Eski sürümleri göster ({{ oldCount() }})
         </label>
       }
     </div>
     <div class="card-body compact scroll-x">
       <table class="data-table">
         <thead>
-          <tr><th>Disiplin</th><th>Dosya</th><th class="numeric">Sürüm</th><th class="numeric">Boyut</th><th>Yükleme</th><th></th></tr>
+          <tr>
+            <th>Disiplin</th>
+            <th>Dosya</th>
+            <th class="numeric">Sürüm</th>
+            <th class="numeric">Boyut</th>
+            <th>Yükleme</th>
+            <th></th>
+          </tr>
         </thead>
         <tbody>
           @for (d of shownFiles(); track d.id) {
             <tr [class.old]="!d.isCurrent">
-              <td><span class="badge neutral" [title]="disciplineName(d.discipline)">{{ d.discipline }}</span></td>
+              <td>
+                <span class="badge neutral" [title]="disciplineName(d.discipline)">{{
+                  d.discipline
+                }}</span>
+              </td>
               <td class="nowrap">
-                <a class="bold" [routerLink]="['/projects', p.id, 'view', d.id]">{{ d.fileName }}</a>
+                <a class="bold" [routerLink]="['/projects', p.id, 'view', d.id]">{{
+                  d.fileName
+                }}</a>
                 @if (d.embeddedDxfName) {
-                  <div class="small muted" title="PDF'ten çıkarılan gömülü DXF; görüntüleme ve karşılaştırma bu çizimden yapılır">
-                    <span class="badge info">DXF</span> {{ d.embeddedDxfName }}@if (d.embeddedDxfSize) { · {{ d.embeddedDxfSize | fileSize }} }
+                  <div
+                    class="small muted"
+                    title="PDF'ten çıkarılan gömülü DXF; görüntüleme ve karşılaştırma bu çizimden yapılır"
+                  >
+                    <span class="badge info">DXF</span> {{ d.embeddedDxfName }}
+                    @if (d.embeddedDxfSize) {
+                      · {{ d.embeddedDxfSize | fileSize }}
+                    }
                   </div>
                 } @else if (!d.hasDxf) {
                   <div class="small muted">Yalnızca PDF</div>
@@ -80,28 +120,54 @@
                   <div class="small muted">Eski sürüm</div>
                 }
                 @if (d.viewerReadiness === 'Queued' || d.viewerReadiness === 'Preparing') {
-                  <div class="small" title="Büyük çizimler yüklendikten sonra arka planda ayrıştırılır; bitince görüntüleyici hemen açılır">
+                  <div
+                    class="small"
+                    title="Büyük çizimler yüklendikten sonra arka planda ayrıştırılır; bitince görüntüleyici hemen açılır"
+                  >
                     <span class="badge info">Görüntüleme hazırlanıyor…</span>
                   </div>
                 } @else if (d.viewerReadiness === 'Error') {
-                  <div class="small" [title]="d.viewerError"><span class="badge error">DXF okunamadı</span></div>
+                  <div class="small" [title]="d.viewerError">
+                    <span class="badge error">DXF okunamadı</span>
+                  </div>
                 }
               </td>
               <td class="numeric">v{{ d.version }}</td>
               <td class="numeric">{{ d.size | fileSize }}</td>
-              <td class="small">{{ d.uploadedAt | localDate: true }}<br /><span class="muted">{{ d.uploadedBy }}</span></td>
+              <td class="small">
+                {{ d.uploadedAt | localDate: true }}<br /><span class="muted">{{
+                  d.uploadedBy
+                }}</span>
+              </td>
               <td class="right nowrap">
-                <a class="btn small primary" [routerLink]="['/projects', p.id, 'view', d.id]">Görüntüle</a>
+                <a class="btn small primary" [routerLink]="['/projects', p.id, 'view', d.id]"
+                  >Görüntüle</a
+                >
                 @if (d.isCurrent && hasEarlierDxf(d)) {
-                  <a class="btn small" [routerLink]="['/projects', p.id, 'view', d.id]" [queryParams]="{ compare: 'previous' }"
-                    title="Son iki sürümü nesne düzeyinde karşılaştır">Karşılaştır</a>
+                  <a
+                    class="btn small"
+                    [routerLink]="['/projects', p.id, 'view', d.id]"
+                    [queryParams]="{ compare: 'previous' }"
+                    title="Son iki sürümü nesne düzeyinde karşılaştır"
+                    >Karşılaştır</a
+                  >
                 }
                 <button class="btn small ghost" (click)="downloadFile(d)" title="İndir">⤓</button>
-                <button class="btn small ghost danger" (click)="removeFile(d)" title="Bu sürümü sil">✕</button>
+                <button
+                  class="btn small ghost danger"
+                  (click)="removeFile(d)"
+                  title="Bu sürümü sil"
+                >
+                  ✕
+                </button>
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="6"><div class="empty">Henüz dosya yok. Paftaları yukarıdaki alana sürükleyin.</div></td></tr>
+            <tr>
+              <td colspan="6">
+                <div class="empty">Henüz dosya yok. Paftaları yukarıdaki alana sürükleyin.</div>
+              </td>
+            </tr>
           }
         </tbody>
       </table>

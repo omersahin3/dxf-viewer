@@ -24,14 +24,32 @@ public class MarkupShapeTests
     [Fact]
     public void Valid_shapes_are_stored_in_normal_form()
     {
-        Assert.Null(MarkupShape.Validate("polyline", "{ \"points\": [[0, 0], [1.5, 2], [3, 4]], \"extra\": 1 }", "#00ff00", "", out var polyline));
+        Assert.Null(
+            MarkupShape.Validate(
+                "polyline",
+                "{ \"points\": [[0, 0], [1.5, 2], [3, 4]], \"extra\": 1 }",
+                "#00ff00",
+                "",
+                out var polyline
+            )
+        );
         Assert.Equal("{\"points\":[[0,0],[1.5,2],[3,4]]}", polyline);
-        Assert.Null(MarkupShape.Validate("text", "{\"points\":[[5,6]],\"height\":2.5}", null, "KOT +0.00", out var text));
+        Assert.Null(
+            MarkupShape.Validate("text", "{\"points\":[[5,6]],\"height\":2.5}", null, "KOT +0.00", out var text)
+        );
         Assert.Equal("{\"points\":[[5,6]],\"height\":2.5}", text);
         Assert.Null(MarkupShape.Validate("pin", null, null, "Not", out var pin));
         Assert.Null(pin);
         // Vurgulanan nesnenin kopyası olduğu gibi saklanır.
-        Assert.Null(MarkupShape.Validate("highlight", "{\"entity\":{\"type\":\"LINE\",\"layer\":\"DUVAR\",\"points\":[[0,0],[1,1]]}}", null, "", out var highlight));
+        Assert.Null(
+            MarkupShape.Validate(
+                "highlight",
+                "{\"entity\":{\"type\":\"LINE\",\"layer\":\"DUVAR\",\"points\":[[0,0],[1,1]]}}",
+                null,
+                "",
+                out var highlight
+            )
+        );
         Assert.Equal("{\"entity\":{\"type\":\"LINE\",\"layer\":\"DUVAR\",\"points\":[[0,0],[1,1]]}}", highlight);
         // Serbest çizim en çok 5000 nokta.
         var many = string.Join(",", Enumerable.Range(0, 5001).Select(i => $"[{i},0]"));

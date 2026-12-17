@@ -22,11 +22,17 @@ public sealed class DxfCache(ILogger<DxfCache> log, string? diskRoot = null)
         Task<DxfView> job;
         lock (_lock)
         {
-            if (_entries.TryGetValue((fileId, sha256), out var entry)) job = entry.Job;
+            if (_entries.TryGetValue((fileId, sha256), out var entry))
+            {
+                job = entry.Job;
+            }
             else
             {
                 if (_entries.Count >= MaxDrawings)
+                {
                     _entries.Remove(_entries.MinBy(k => k.Value.LastAccess).Key);
+                }
+
                 job = Task.Run(() => Prepare(fileId, sha256, open));
             }
             _entries[(fileId, sha256)] = (job, Environment.TickCount64);
@@ -39,7 +45,13 @@ public sealed class DxfCache(ILogger<DxfCache> log, string? diskRoot = null)
         catch
         {
             lock (_lock)
-                if (_entries.TryGetValue((fileId, sha256), out var k) && k.Job == job) _entries.Remove((fileId, sha256));
+            {
+                if (_entries.TryGetValue((fileId, sha256), out var k) && k.Job == job)
+                {
+                    _entries.Remove((fileId, sha256));
+                }
+            }
+
             throw;
         }
     }
@@ -48,8 +60,15 @@ public sealed class DxfCache(ILogger<DxfCache> log, string? diskRoot = null)
     public DxfReadiness GetStatus(int fileId, string sha256)
     {
         lock (_lock)
+        {
             if (_entries.TryGetValue((fileId, sha256), out var k))
-                return k.Job.IsCompletedSuccessfully ? DxfReadiness.Ready : k.Job.IsCompleted ? DxfReadiness.None : DxfReadiness.Preparing;
+            {
+                return k.Job.IsCompletedSuccessfully ? DxfReadiness.Ready
+                    : k.Job.IsCompleted ? DxfReadiness.None
+                    : DxfReadiness.Preparing;
+            }
+        }
+
         return DiskPath(sha256) is { } path && File.Exists(path) ? DxfReadiness.Ready : DxfReadiness.None;
     }
 
@@ -57,7 +76,9 @@ public sealed class DxfCache(ILogger<DxfCache> log, string? diskRoot = null)
     public bool ExistsOnDisk(string sha256) => DiskPath(sha256) is { } path && File.Exists(path);
 
     private string? DiskPath(string sha256) =>
-        diskRoot is null || sha256.Length < 16 ? null : Path.Combine(diskRoot, "dxf", $"{sha256}.v{DxfBinary.Version}.dxfc");
+        diskRoot is null || sha256.Length < 16
+            ? null
+            : Path.Combine(diskRoot, "dxf", $"{sha256}.v{DxfBinary.Version}.dxfc");
 
     private DxfView Prepare(int fileId, string sha256, Func<Stream> open)
     {
@@ -71,8 +92,12 @@ public sealed class DxfCache(ILogger<DxfCache> log, string? diskRoot = null)
                 if (DxfBinary.Read(f) is { } cached)
                 {
                     var g = new DxfView(cached);
-                    log.LogInformation("DXF {FileId} disk kaydından yüklendi: {EntityCount} varlık, {ElapsedMs} ms",
-                        fileId, cached.Entities.Count, lifetime.ElapsedMilliseconds);
+                    log.LogInformation(
+                        "DXF {FileId} disk kaydından yüklendi: {EntityCount} varlık, {ElapsedMs} ms",
+                        fileId,
+                        cached.Entities.Count,
+                        lifetime.ElapsedMilliseconds
+                    );
                     return g;
                 }
             }
@@ -83,12 +108,25 @@ public sealed class DxfCache(ILogger<DxfCache> log, string? diskRoot = null)
         }
 
         DxfDrawing drawing;
-        using (var stream = open()) drawing = DxfParser.Parse(stream);
+        using (var stream = open())
+        {
+            drawing = DxfParser.Parse(stream);
+        }
+
         var view = new DxfView(drawing);
-        log.LogInformation("DXF {FileId} ayrıştırıldı: {EntityCount} varlık, {SheetCount} pafta, {ElapsedMs} ms",
-            fileId, drawing.Entities.Count, view.Regions.Count, lifetime.ElapsedMilliseconds);
+        log.LogInformation(
+            "DXF {FileId} ayrıştırıldı: {EntityCount} varlık, {SheetCount} pafta, {ElapsedMs} ms",
+            fileId,
+            drawing.Entities.Count,
+            view.Regions.Count,
+            lifetime.ElapsedMilliseconds
+        );
         // Disk kaydı büyük çizimlerde birkaç saniye sürer; çizimi bekleyen isteği geciktirmemek için arka planda yazılır.
-        if (path is not null) _ = Task.Run(() => WriteToDisk(fileId, drawing, path));
+        if (path is not null)
+        {
+            _ = Task.Run(() => WriteToDisk(fileId, drawing, path));
+        }
+
         return view;
     }
 
@@ -99,18 +137,36 @@ public sealed class DxfCache(ILogger<DxfCache> log, string? diskRoot = null)
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            using (var f = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16)) DxfBinary.Write(drawing, f);
+            using (var f = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16))
+            {
+                DxfBinary.Write(drawing, f);
+            }
+
             File.Move(temp, path, overwrite: true);
             // Ayrıştırıcının eski sürümleriyle yazılmış kayıtlar artık okunmaz. Yollar olağan biçimde karşılaştırılır:
             // önbellek klasörü "C:/…" gibi farklı ayraçla verilse de yeni yazılan kayıt silinmez.
             var current = Path.GetFullPath(path);
-            foreach (var old in Directory.EnumerateFiles(Path.GetDirectoryName(current)!, Path.GetFileName(current).Split(".v")[0] + ".v*.dxfc"))
-                if (!Path.GetFullPath(old).Equals(current, StringComparison.OrdinalIgnoreCase)) File.Delete(old);
+            foreach (
+                var old in Directory.EnumerateFiles(
+                    Path.GetDirectoryName(current)!,
+                    Path.GetFileName(current).Split(".v")[0] + ".v*.dxfc"
+                )
+            )
+            {
+                if (!Path.GetFullPath(old).Equals(current, StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Delete(old);
+                }
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             log.LogWarning(e, "DXF {FileId} disk kaydı yazılamadı", fileId);
-            try { File.Delete(temp); } catch (IOException) { }
+            try
+            {
+                File.Delete(temp);
+            }
+            catch (IOException) { }
         }
     }
 }

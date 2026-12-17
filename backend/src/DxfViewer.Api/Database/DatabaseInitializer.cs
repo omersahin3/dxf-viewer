@@ -1,7 +1,8 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
-namespace DxfViewer.Api.Data;
+namespace DxfViewer.Api.Database;
 
 /// <summary>
 /// Prototipte şema modelden oluşturulur (EnsureCreated); üretimde EF Core migration'ları ile sürümlenir.
@@ -20,7 +21,9 @@ public static class DatabaseInitializer
         var log = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseInitializer));
 
         if (await db.Database.CanConnectAsync() && await AddMissingColumnsAsync(db) is { Count: > 0 } added)
+        {
             log.LogInformation("Veritabanı şeması güncellendi; eklenen sütunlar: {Columns}.", string.Join(", ", added));
+        }
 
         if (config.GetValue("Database:RecreateOnSchemaChange", false)
             && await db.Database.CanConnectAsync() && await MissingSchemaObjectAsync(db) is { } missing)
@@ -47,16 +50,32 @@ public static class DatabaseInitializer
         {
             foreach (var entity in db.Model.GetEntityTypes())
             {
-                if (entity.GetTableName() is not { } table) continue;
+                if (entity.GetTableName() is not { } table)
+                {
+                    continue;
+                }
+
                 var columns = await ColumnsAsync(connection, table);
-                if (columns.Count == 0) continue;
+                if (columns.Count == 0)
+                {
+                    continue;
+                }
+
                 var store = StoreObjectIdentifier.Table(table, entity.GetSchema());
                 foreach (var property in entity.GetProperties())
                 {
-                    if (property.GetColumnName(store) is not { } column || columns.Contains(column)) continue;
+                    if (property.GetColumnName(store) is not { } column || columns.Contains(column))
+                    {
+                        continue;
+                    }
+
                     var nullable = property.IsColumnNullable(store);
                     var fallback = nullable ? null : DefaultValue(property.ClrType);
-                    if (!nullable && fallback is null) continue;
+                    if (!nullable && fallback is null)
+                    {
+                        continue;
+                    }
+
                     await using var command = connection.CreateCommand();
                     command.CommandText = $"ALTER TABLE {Quote(table)} ADD COLUMN {Quote(column)} {property.GetColumnType()}"
                                           + (nullable ? "" : $" NOT NULL DEFAULT {fallback}");
@@ -76,7 +95,11 @@ public static class DatabaseInitializer
     private static string? DefaultValue(Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
-        if (type == typeof(string)) return "''";
+        if (type == typeof(string))
+        {
+            return "''";
+        }
+
         return type.IsEnum || type == typeof(bool) || type == typeof(int) || type == typeof(long) || type == typeof(short)
                || type == typeof(byte) || type == typeof(double) || type == typeof(float) ? "0" : null;
     }
@@ -89,7 +112,11 @@ public static class DatabaseInitializer
         await using var command = connection.CreateCommand();
         command.CommandText = $"SELECT name FROM pragma_table_info('{table.Replace("'", "''")}')";
         await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync()) columns.Add(reader.GetString(0));
+        while (await reader.ReadAsync())
+        {
+            columns.Add(reader.GetString(0));
+        }
+
         return columns;
     }
 
@@ -104,7 +131,11 @@ public static class DatabaseInitializer
             var existingTables = 0;
             foreach (var entity in db.Model.GetEntityTypes())
             {
-                if (entity.GetTableName() is not { } table) continue;
+                if (entity.GetTableName() is not { } table)
+                {
+                    continue;
+                }
+
                 var columns = await ColumnsAsync(connection, table);
                 if (columns.Count == 0)
                 {
@@ -118,7 +149,10 @@ public static class DatabaseInitializer
             }
             // Modelin hiçbir tablosu yoksa: boş veritabanı (ilk çalıştırma) ya da tamamen eski bir şema.
             if (existingTables == 0)
+            {
                 return await AnyTableAsync(connection) ? firstMissing : null;
+            }
+
             return firstMissing;
         }
         finally
@@ -132,6 +166,6 @@ public static class DatabaseInitializer
     {
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'";
-        return Convert.ToInt64(await command.ExecuteScalarAsync()) > 0;
+        return Convert.ToInt64(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture) > 0;
     }
 }

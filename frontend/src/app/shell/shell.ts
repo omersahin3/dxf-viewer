@@ -13,10 +13,14 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
         <span class="brand-name">DXF Görüntüleyici</span>
       </a>
       <nav>
-        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Projeler</a>
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
+          >Projeler</a
+        >
       </nav>
       <span class="spacer"></span>
-      <span class="small muted hint">DXF ve PDF paftalarını görüntüleme, karşılaştırma ve not alma</span>
+      <span class="small muted hint"
+        >DXF ve PDF paftalarını görüntüleme, karşılaştırma ve not alma</span
+      >
     </header>
     <main class="content">
       <router-outlet />

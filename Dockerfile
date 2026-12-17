@@ -11,6 +11,8 @@ RUN npx ng build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
+# Çözümleyici ve stil kuralları kökteki .editorconfig'tedir; derleme depodakiyle aynı kurallarla yapılır.
+COPY .editorconfig ./
 COPY backend/ ./backend/
 RUN dotnet publish backend/src/DxfViewer.Api/DxfViewer.Api.csproj -c Release -o /app
 COPY --from=ui /src/backend/src/DxfViewer.Api/wwwroot /app/wwwroot

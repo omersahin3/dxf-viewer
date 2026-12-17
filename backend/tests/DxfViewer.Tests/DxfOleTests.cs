@@ -15,27 +15,28 @@ public class DxfOleTests
     private const string Description = "Microsoft Excel Çalışma Sayfası";
 
     /// <summary>Çerçeve: sol üst (1000, 600), sağ alt (1200, 500); resmin penceresi 100 × 50 → birim başına 2.</summary>
-    private static Wmf Table() => new Wmf()
-        .Record(0x0103, 8)                     // SETMAPMODE: MM_ANISOTROPIC
-        .Record(0x020B, 0, 0)                  // SETWINDOWORG
-        .Record(0x020C, 50, 100)               // SETWINDOWEXT: y, x
-        .Brush(0xFFFF00)                       // 0: sarı fırça
-        .Record(0x012D, 0)
-        .Record(0x061D, Lo(0x00F00021), Hi(0x00F00021), 10, 20, 10, 10) // PATBLT: h, w, y, x
-        .Pen(0, 0, 0xFF0000)                   // 1: kırmızı kalem
-        .Record(0x012D, 1)
-        .Record(0x0214, 25, 0)                 // MOVETO (0, 25)
-        .Record(0x0213, 25, 120)               // LINETO (120, 25): pencerenin dışına taşar
-        .Font(-10, 700, 162, "Arial")          // 2: Türkçe karakter kümesi
-        .Record(0x012D, 2)
-        .Record(0x0209, Lo(0xFF0000), Hi(0xFF0000)) // SETTEXTCOLOR: COLORREF 0x00BBGGRR → mavi
-        .ExtTextOut(10, 30, [0xDE, 0x61, 0x68])     // "Şah" (1254), sol üst
-        .Record(0x012E, 2 | 24)                     // SETTEXTALIGN: TA_RIGHT | TA_BASELINE
-        .TextOut(90, 45, "Toplam"u8.ToArray())
-        .Font(-10, 400, 0, "Arial", escapement: 900) // 3: 90° döndürülmüş
-        .Record(0x012D, 3)
-        .Record(0x012E, 0)
-        .ExtTextOut(5, 45, "Kat"u8.ToArray());
+    private static Wmf Table() =>
+        new Wmf()
+            .Record(0x0103, 8) // SETMAPMODE: MM_ANISOTROPIC
+            .Record(0x020B, 0, 0) // SETWINDOWORG
+            .Record(0x020C, 50, 100) // SETWINDOWEXT: y, x
+            .Brush(0xFFFF00) // 0: sarı fırça
+            .Record(0x012D, 0)
+            .Record(0x061D, Lo(0x00F00021), Hi(0x00F00021), 10, 20, 10, 10) // PATBLT: h, w, y, x
+            .Pen(0, 0, 0xFF0000) // 1: kırmızı kalem
+            .Record(0x012D, 1)
+            .Record(0x0214, 25, 0) // MOVETO (0, 25)
+            .Record(0x0213, 25, 120) // LINETO (120, 25): pencerenin dışına taşar
+            .Font(-10, 700, 162, "Arial") // 2: Türkçe karakter kümesi
+            .Record(0x012D, 2)
+            .Record(0x0209, Lo(0xFF0000), Hi(0xFF0000)) // SETTEXTCOLOR: COLORREF 0x00BBGGRR → mavi
+            .ExtTextOut(10, 30, [0xDE, 0x61, 0x68]) // "Şah" (1254), sol üst
+            .Record(0x012E, 2 | 24) // SETTEXTALIGN: TA_RIGHT | TA_BASELINE
+            .TextOut(90, 45, "Toplam"u8.ToArray())
+            .Font(-10, 400, 0, "Arial", escapement: 900) // 3: 90° döndürülmüş
+            .Record(0x012D, 3)
+            .Record(0x012E, 0)
+            .ExtTextOut(5, 45, "Kat"u8.ToArray());
 
     [Fact]
     public void Excel_table_preview_is_drawn_from_the_wmf_picture()
@@ -50,13 +51,19 @@ public class DxfOleTests
         var paper = c.Entities[0];
         Assert.Equal("SOLID", paper.Type);
         Assert.Equal(DxfColor.FixedRgb(0xFFFFFF), paper.Color);
-        Assert.Equal([new Point(1000, 600), new Point(1200, 600), new Point(1200, 500), new Point(1000, 500)], paper.Points);
+        Assert.Equal(
+            [new Point(1000, 600), new Point(1200, 600), new Point(1200, 500), new Point(1000, 500)],
+            paper.Points
+        );
         Assert.All(c.Entities, v => Assert.Equal("TABLO", v.Layer));
 
         var fill = c.Entities[1];
         Assert.Equal("SOLID", fill.Type);
         Assert.Equal(DxfColor.FixedRgb(0xFFFF00), fill.Color);
-        Assert.Equal([new Point(1020, 580), new Point(1060, 580), new Point(1060, 560), new Point(1020, 560)], fill.Points);
+        Assert.Equal(
+            [new Point(1020, 580), new Point(1060, 580), new Point(1060, 560), new Point(1020, 560)],
+            fill.Points
+        );
 
         // Bir piksellik çizgi pikselin ortasından geçer (yarım birim) ve pencerenin kenarında kesilir.
         var line = c.Entities[2];
@@ -98,15 +105,15 @@ public class DxfOleTests
         // saklanır, RESTOREDC ile kalkar; silinen nesnenin yerini sonraki nesne alır.
         var wmf = new Wmf()
             .Record(0x020C, 50, 100)
-            .Brush(0x00FF00)                         // 0
-            .Brush(0x0000FF)                         // 1
-            .Record(0x01F0, 0)                       // DELETEOBJECT 0
-            .Brush(0xFF0000)                         // 0 yeniden: kırmızı
+            .Brush(0x00FF00) // 0
+            .Brush(0x0000FF) // 1
+            .Record(0x01F0, 0) // DELETEOBJECT 0
+            .Brush(0xFF0000) // 0 yeniden: kırmızı
             .Record(0x012D, 0)
-            .Record(0x001E)                          // SAVEDC
-            .Record(0x0416, 50, 50, 0, 0)            // INTERSECTCLIPRECT: alt, sağ, üst, sol
+            .Record(0x001E) // SAVEDC
+            .Record(0x0416, 50, 50, 0, 0) // INTERSECTCLIPRECT: alt, sağ, üst, sol
             .Record(0x0940, Lo(0x00F00021), Hi(0x00F00021), 0, 0, 0, 10, 20, 0, 40) // DIBBITBLT (bit eşlemsiz): 40..60 → 40..50
-            .Record(0x0127, -1)                      // RESTOREDC
+            .Record(0x0127, -1) // RESTOREDC
             .Record(0x0940, Lo(0x00F00021), Hi(0x00F00021), 0, 0, 0, 10, 20, 20, 40)
             .Record(0x0626, [15, 6000, .. new short[3000]]) // büyük ESCAPE (açıklama): akış 4096 baytı aşar
             .Build();
@@ -115,8 +122,8 @@ public class DxfOleTests
         var fills = Read(Ole("3B", wmf)).Entities.Skip(1).ToList();
         Assert.Equal(2, fills.Count);
         Assert.All(fills, v => Assert.Equal(DxfColor.FixedRgb(0xFF0000), v.Color));
-        Assert.Equal(1100, fills[0].Points.Max(p => p.X));   // kırpılmış: x 50'de biter
-        Assert.Equal(1120, fills[1].Points.Max(p => p.X));   // kırpma kalktı: x 60
+        Assert.Equal(1100, fills[0].Points.Max(p => p.X)); // kırpılmış: x 50'de biter
+        Assert.Equal(1120, fills[1].Points.Max(p => p.X)); // kırpma kalktı: x 60
     }
 
     [Fact]
@@ -126,7 +133,10 @@ public class DxfOleTests
         Assert.Equal(0, c.UnsupportedEntityCount);
         var frame = c.Entities.Single(v => v.Type == "LWPOLYLINE");
         Assert.True(frame.IsClosed);
-        Assert.Equal([new Point(1000, 600), new Point(1200, 600), new Point(1200, 500), new Point(1000, 500)], frame.Points);
+        Assert.Equal(
+            [new Point(1000, 600), new Point(1200, 600), new Point(1200, 500), new Point(1000, 500)],
+            frame.Points
+        );
         var label = c.Entities.Single(v => v.Type == "MTEXT");
         Assert.Equal($"OLE nesnesi: {Description}", label.Text);
         Assert.Equal(new Point(1100, 550), label.Points[0]);
@@ -144,11 +154,19 @@ public class DxfOleTests
     private static void Near(double expected, double actual) => Assert.Equal(expected, actual, 6);
 
     private static short Lo(int value) => (short)(value & 0xFFFF);
+
     private static short Hi(int value) => (short)(value >> 16);
 
     private static DxfDrawing Read(string entities) =>
-        DxfParser.Parse(new MemoryStream(Encoding.UTF8.GetBytes(
-            "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1032\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n" + entities + "0\nENDSEC\n0\nEOF\n")));
+        DxfParser.Parse(
+            new MemoryStream(
+                Encoding.UTF8.GetBytes(
+                    "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1032\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n"
+                        + entities
+                        + "0\nENDSEC\n0\nEOF\n"
+                )
+            )
+        );
 
     /// <summary>OLE2FRAME kaydı; <paramref name="wmf"/> boşsa ikili verisi yoktur.</summary>
     private static string Ole(string handle, byte[]? wmf)
@@ -160,7 +178,10 @@ public class DxfOleTests
             var data = Frame(Cfb(("\u0001CompObj", new byte[40]), ("\u0002OlePres000", Presentation(wmf))));
             sb.Append(CultureInfo.InvariantCulture, $"90\n{data.Length}\n");
             var hex = Convert.ToHexString(data);
-            for (var i = 0; i < hex.Length; i += 254) sb.Append($"310\n{hex.Substring(i, Math.Min(254, hex.Length - i))}\n");
+            for (var i = 0; i < hex.Length; i += 254)
+            {
+                sb.Append(CultureInfo.InvariantCulture, $"310\n{hex.AsSpan(i, Math.Min(254, hex.Length - i))}\n");
+            }
         }
         return sb.Append("1\nOLE\n").ToString();
     }
@@ -172,7 +193,11 @@ public class DxfOleTests
         header[0] = 0x80;
         header[1] = 0x55;
         double[] corners = [1000, 600, 0, 1200, 600, 0, 1200, 500, 0, 1000, 500, 0];
-        for (var i = 0; i < corners.Length; i++) BinaryPrimitives.WriteDoubleLittleEndian(header.AsSpan(2 + 8 * i), corners[i]);
+        for (var i = 0; i < corners.Length; i++)
+        {
+            BinaryPrimitives.WriteDoubleLittleEndian(header.AsSpan(2 + 8 * i), corners[i]);
+        }
+
         return [.. header, .. cfb];
     }
 
@@ -181,7 +206,10 @@ public class DxfOleTests
     {
         var s = new List<byte>();
         foreach (var value in new uint[] { 0xFFFFFFFF, 14, 4, 1, 0xFFFFFFFF, 2, 0, 5000, 2500, (uint)wmf.Length })
+        {
             s.AddRange(BitConverter.GetBytes(value));
+        }
+
         return [.. s, .. wmf];
     }
 
@@ -191,8 +219,11 @@ public class DxfOleTests
     /// </summary>
     private static byte[] Cfb(params (string Name, byte[] Data)[] streams)
     {
-        const int Size = 512, Mini = 64, Cutoff = 4096;
-        const uint End = 0xFFFFFFFE, Free = 0xFFFFFFFF;
+        const int Size = 512,
+            Mini = 64,
+            Cutoff = 4096;
+        const uint End = 0xFFFFFFFE,
+            Free = 0xFFFFFFFF;
         var sectors = new List<byte[]> { new byte[Size] };
         var fat = new List<uint> { 0xFFFFFFFD };
         uint Allocate(byte[] bytes)
@@ -218,13 +249,20 @@ public class DxfOleTests
             var count = Math.Max(1, (data.Length + Mini - 1) / Mini);
             miniStream.AddRange(data);
             miniStream.AddRange(new byte[count * Mini - data.Length]);
-            for (var i = 0; i < count; i++) miniFat.Add(i + 1 < count ? first + (uint)i + 1 : End);
+            for (var i = 0; i < count; i++)
+            {
+                miniFat.Add(i + 1 < count ? first + (uint)i + 1 : End);
+            }
+
             entries.Add((name, 2, first, (uint)data.Length));
         }
         var miniStart = Allocate([.. miniStream]);
         var miniFatStart = Allocate([.. miniFat.SelectMany(v => BitConverter.GetBytes(v))]);
         foreach (var (name, data) in streams.Where(s => s.Data.Length >= Cutoff))
+        {
             entries.Add((name, 2, Allocate(data), (uint)data.Length));
+        }
+
         entries.Insert(0, ("Root Entry", 5, miniStart, (uint)miniStream.Count));
 
         var directory = new byte[entries.Count * 128];
@@ -244,7 +282,9 @@ public class DxfOleTests
         }
         var directoryStart = Allocate(directory);
         for (var i = 0; i < Size / 4; i++)
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(sectors[0].AsSpan(4 * i), i < fat.Count ? fat[i] : Free);
+        }
 
         var header = new byte[Size];
         byte[] signature = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
@@ -260,7 +300,11 @@ public class DxfOleTests
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(60), miniFatStart);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(64), 1);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(68), End);
-        for (var i = 0; i < 109; i++) BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(76 + 4 * i), i == 0 ? 0 : Free);
+        for (var i = 0; i < 109; i++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(76 + 4 * i), i == 0 ? 0 : Free);
+        }
+
         return [.. header, .. sectors.SelectMany(s => s)];
     }
 
@@ -269,7 +313,8 @@ public class DxfOleTests
     {
         private readonly List<byte> _records = [];
 
-        public Wmf Record(ushort function, params short[] words) => Raw(function, [.. words.SelectMany(w => BitConverter.GetBytes(w))]);
+        public Wmf Record(ushort function, params short[] words) =>
+            Raw(function, [.. words.SelectMany(w => BitConverter.GetBytes(w))]);
 
         public Wmf Raw(ushort function, byte[] parameters)
         {
@@ -300,10 +345,28 @@ public class DxfOleTests
         }
 
         public Wmf ExtTextOut(short x, short y, byte[] text) =>
-            Raw(0x0A32, [.. BitConverter.GetBytes(y), .. BitConverter.GetBytes(x), .. BitConverter.GetBytes((short)text.Length), 0, 0, .. Even(text)]);
+            Raw(
+                0x0A32,
+                [
+                    .. BitConverter.GetBytes(y),
+                    .. BitConverter.GetBytes(x),
+                    .. BitConverter.GetBytes((short)text.Length),
+                    0,
+                    0,
+                    .. Even(text),
+                ]
+            );
 
         public Wmf TextOut(short x, short y, byte[] text) =>
-            Raw(0x0521, [.. BitConverter.GetBytes((short)text.Length), .. Even(text), .. BitConverter.GetBytes(y), .. BitConverter.GetBytes(x)]);
+            Raw(
+                0x0521,
+                [
+                    .. BitConverter.GetBytes((short)text.Length),
+                    .. Even(text),
+                    .. BitConverter.GetBytes(y),
+                    .. BitConverter.GetBytes(x),
+                ]
+            );
 
         private static byte[] Even(byte[] b) => b.Length % 2 == 0 ? b : [.. b, 0];
 

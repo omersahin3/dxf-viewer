@@ -11,7 +11,13 @@ public sealed class SystemController : ControllerBase
 {
     /// <summary>Uygulama çalışıyor mu; masaüstü paketi ikinci kez açılınca bununla açık olanı bulur (bkz. Desktop).</summary>
     [HttpGet("health")]
-    public object Health() => new { status = "running", app = Desktop.TechnicalName, time = DateTime.UtcNow };
+    public object Health() =>
+        new
+        {
+            status = "running",
+            app = Desktop.TechnicalName,
+            time = DateTime.UtcNow,
+        };
 
     [HttpGet("disciplines")]
     public IEnumerable<object> ListDisciplines() => Disciplines.All.Select(d => new { code = d.Code, name = d.Name });

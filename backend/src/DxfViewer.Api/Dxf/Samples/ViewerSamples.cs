@@ -34,25 +34,50 @@ public static partial class ViewerSamples
 {
     public static IReadOnlyList<ViewerSample> All { get; } =
     [
-        new("MIM-02.pdf", "Yazılar",
-            "Yazı tipleri ve yanlış yazılmış adların düzeltilmesi, genişlik çarpanı, ters ve baş aşağı yazılar, MTEXT bağlantı " +
-            "noktaları, yazının ortasındaki biçim kodları, paragraf hizası, girinti ve sekmeler.", Texts),
-        new("MIM-03.pdf", "Çizgiler ve renkler",
-            "Çizgi tipleri (karmaşık tipler dahil) ve ölçekleri, çizgi kalınlıkları, çoklu çizgi genişliği, 255 renkli ACI " +
-            "paleti, gerçek renk ve saydamlık.", Lines),
-        new("MIM-04.pdf", "Taramalar ve dolgular",
-            "Desenli taramalar, adalar ve eğri sınırlar, dokuz degrade dolgu, SOLID ve örtü (WIPEOUT), çizim sırası.", Fills),
-        new("MIM-05.pdf", "Bloklar, ölçüler ve tablolar",
-            "Döndürülmüş, aynalanmış, iç içe ve dizi bloklar, öznitelikler; doğrusal, hizalı, açı, yarıçap, çap, yay uzunluğu " +
-            "ve kırık yarıçap ölçüleri; öncüler; AutoCAD tablosu ve yapıştırılmış Excel tablosu (OLE).", Blocks),
-        new("MIM-06.pdf", "Eğriler, katılar ve kâğıt alanı",
-            "Spline, elips ve bombeli kenarlar; bölge ve katıların SAT kenarları; kâğıt alanında ölçekli ve kırpılmış " +
-            "görünüm pencereleri (\"A3 PAFTA\" düzeni).", Curves),
-        new("MIM-07.pdf", "Daire planı (1. sürüm)",
-            "Sürüm karşılaştırması için bir daire planının ilk sürümü.", () => Flat(revised: false)),
-        new("MIM-07-R1.pdf", "Daire planı (2. sürüm)",
-            "Aynı paftanın ikinci sürümü: bölme duvarı kaydırıldı, oda adı değişti, dolap silindi, balkon ve balkon kapısı " +
-            "eklendi, banyo döşeme taraması değişti. Önceki sürümle karşılaştırın.", () => Flat(revised: true)),
+        new(
+            "MIM-02.pdf",
+            "Yazılar",
+            "Yazı tipleri ve yanlış yazılmış adların düzeltilmesi, genişlik çarpanı, ters ve baş aşağı yazılar, MTEXT bağlantı "
+                + "noktaları, yazının ortasındaki biçim kodları, paragraf hizası, girinti ve sekmeler.",
+            Texts
+        ),
+        new(
+            "MIM-03.pdf",
+            "Çizgiler ve renkler",
+            "Çizgi tipleri (karmaşık tipler dahil) ve ölçekleri, çizgi kalınlıkları, çoklu çizgi genişliği, 255 renkli ACI "
+                + "paleti, gerçek renk ve saydamlık.",
+            Lines
+        ),
+        new(
+            "MIM-04.pdf",
+            "Taramalar ve dolgular",
+            "Desenli taramalar, adalar ve eğri sınırlar, dokuz degrade dolgu, SOLID ve örtü (WIPEOUT), çizim sırası.",
+            Fills
+        ),
+        new(
+            "MIM-05.pdf",
+            "Bloklar, ölçüler ve tablolar",
+            "Döndürülmüş, aynalanmış, iç içe ve dizi bloklar, öznitelikler; doğrusal, hizalı, açı, yarıçap, çap, yay uzunluğu "
+                + "ve kırık yarıçap ölçüleri; öncüler; AutoCAD tablosu ve yapıştırılmış Excel tablosu (OLE).",
+            Blocks
+        ),
+        new(
+            "MIM-06.pdf",
+            "Eğriler, katılar ve kâğıt alanı",
+            "Spline, elips ve bombeli kenarlar; bölge ve katıların SAT kenarları; kâğıt alanında ölçekli ve kırpılmış "
+                + "görünüm pencereleri (\"A3 PAFTA\" düzeni).",
+            Curves
+        ),
+        new("MIM-07.pdf", "Daire planı (1. sürüm)", "Sürüm karşılaştırması için bir daire planının ilk sürümü.", () =>
+            Flat(revised: false)
+        ),
+        new(
+            "MIM-07-R1.pdf",
+            "Daire planı (2. sürüm)",
+            "Aynı paftanın ikinci sürümü: bölme duvarı kaydırıldı, oda adı değişti, dolap silindi, balkon ve balkon kapısı "
+                + "eklendi, banyo döşeme taraması değişti. Önceki sürümle karşılaştırın.",
+            () => Flat(revised: true)
+        ),
     ];
 
     /// <summary>
@@ -61,7 +86,9 @@ public static partial class ViewerSamples
     /// </summary>
     private sealed class Sheet
     {
-        public const double Width = 40, Height = 28, Gap = 6;
+        public const double Width = 40,
+            Height = 28,
+            Gap = 6;
 
         public Sheet()
         {
@@ -83,7 +110,8 @@ public static partial class ViewerSamples
         public (double X, double Y) Panel(string title, string note)
         {
             var i = Panels.Count;
-            double x = i % 3 * (Width + Gap), y = -(i / 3) * (Height + Gap);
+            double x = i % 3 * (Width + Gap),
+                y = -(i / 3) * (Height + Gap);
             M.Rectangle("PAFTA", x, y, x + Width, y + Height);
             M.Text("PAFTA", x + 1, y + Height - 1.7, 1.0, title);
             M.MText("ACIKLAMA", x + 1, y + 3.2, 0.45, note, width: Width - 2);
@@ -92,7 +120,8 @@ public static partial class ViewerSamples
         }
 
         /// <summary>Kısa açıklama yazısı (ACIKLAMA katmanında).</summary>
-        public void Label(double x, double y, string text, double height = 0.5) => M.Text("ACIKLAMA", x, y, height, text);
+        public void Label(double x, double y, string text, double height = 0.5) =>
+            M.Text("ACIKLAMA", x, y, height, text);
 
         public SampleDrawing Finish() => new(W.ToArray(), Panels);
     }

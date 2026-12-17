@@ -6,19 +6,29 @@ namespace DxfViewer.Api.Hosting;
 /// <summary>Alan hatalarını HTTP durum kodlarına çevirir; beklenmeyen hatalarda iç ayrıntıyı istemciye sızdırmaz.</summary>
 public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> log) : IExceptionHandler
 {
-    public async ValueTask<bool> TryHandleAsync(HttpContext ctx, Exception e, CancellationToken ct)
+    public async ValueTask<bool> TryHandleAsync(
+        HttpContext httpContext,
+        Exception exception,
+        CancellationToken cancellationToken
+    )
     {
-        var (status, message) = e switch
+        var (status, message) = exception switch
         {
-            BusinessRuleException => (StatusCodes.Status400BadRequest, e.Message),
-            NotFoundException => (StatusCodes.Status404NotFound, e.Message),
+            BusinessRuleException => (StatusCodes.Status400BadRequest, exception.Message),
+            NotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             BadHttpRequestException b => (b.StatusCode, "İstek geçersiz: " + b.Message),
-            _ => (StatusCodes.Status500InternalServerError, "Beklenmeyen bir hata oluştu. Hata kaydı: " + ctx.TraceIdentifier)
+            _ => (
+                StatusCodes.Status500InternalServerError,
+                "Beklenmeyen bir hata oluştu. Hata kaydı: " + httpContext.TraceIdentifier
+            ),
         };
-        if (status >= 500) log.LogError(e, "İşlenmeyen hata {TraceId}", ctx.TraceIdentifier);
+        if (status >= 500)
+        {
+            log.LogError(exception, "İşlenmeyen hata {TraceId}", httpContext.TraceIdentifier);
+        }
 
-        ctx.Response.StatusCode = status;
-        await ctx.Response.WriteAsJsonAsync(new { message, status }, ct);
+        httpContext.Response.StatusCode = status;
+        await httpContext.Response.WriteAsJsonAsync(new { message, status }, cancellationToken);
         return true;
     }
 }

@@ -1,5 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, ElementRef, inject, input, OnInit, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
@@ -77,14 +87,20 @@ interface BatchOptions {
  * Çember ya da yayın (açılar derece, saat yönünün tersine) sınır kutusu: uç noktalar ve yayın geçtiği eksen uçları.
  * Merkez ± yarıçap, çok büyük yarıçaplı neredeyse düz yaylarda kutuyu gereksiz yere çizimin dışına taşır.
  */
-function circularExtent([cx, cy]: [number, number], radius: number, start?: number | null, end?: number | null): number[] {
+function circularExtent(
+  [cx, cy]: [number, number],
+  radius: number,
+  start?: number | null,
+  end?: number | null,
+): number[] {
   const r = Math.abs(radius);
   if (start == null || end == null) return [cx - r, cy - r, cx + r, cy + r];
   let sweep = (end - start) % 360;
   if (sweep <= 0) sweep += 360;
   const angles = [start, start + sweep];
   const from = ((start % 360) + 360) % 360;
-  for (let axis = 0; axis < 360; axis += 90) if ((axis - from + 360) % 360 < sweep) angles.push(axis);
+  for (let axis = 0; axis < 360; axis += 90)
+    if ((axis - from + 360) % 360 < sweep) angles.push(axis);
   const xs = angles.map((a) => cx + r * Math.cos((a * Math.PI) / 180));
   const ys = angles.map((a) => cy + r * Math.sin((a * Math.PI) / 180));
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
@@ -105,10 +121,10 @@ const FONT = 'system-ui, sans-serif';
  * Listede olmayan aileler adıyla istenir; bilgisayarda yoksa varsayılana düşer.
  */
 const FONT_FAMILIES: Record<string, string> = {
-  'arial': '"Arial", "Liberation Sans", Helvetica, sans-serif',
+  arial: '"Arial", "Liberation Sans", Helvetica, sans-serif',
   'arial narrow': '"Arial Narrow", "Liberation Sans Narrow", "Arial", sans-serif',
   'times new roman': '"Times New Roman", "Liberation Serif", Times, serif',
-  'calibri': '"Calibri", Carlito, sans-serif',
+  calibri: '"Calibri", Carlito, sans-serif',
   'century gothic': '"Century Gothic", "URW Gothic", sans-serif',
   'courier new': '"Courier New", "Liberation Mono", monospace',
   'segoe ui light': '"Segoe UI Light", "Segoe UI", system-ui, sans-serif',
@@ -119,14 +135,14 @@ const FONT_FAMILIES: Record<string, string> = {
   // Sunucu yazım hatalarını bu adlara düzeltir (FontNames); tarayıcıda yoksa ölçüsü yakın yedekler.
   'arial black': '"Arial Black", "Arial", sans-serif',
   'calibri light': '"Calibri Light", "Calibri", Carlito, sans-serif',
-  'cambria': '"Cambria", Caladea, serif',
-  'consolas': '"Consolas", "Courier New", monospace',
-  'georgia': '"Georgia", "Times New Roman", serif',
+  cambria: '"Cambria", Caladea, serif',
+  consolas: '"Consolas", "Courier New", monospace',
+  georgia: '"Georgia", "Times New Roman", serif',
   'segoe ui': '"Segoe UI", system-ui, sans-serif',
-  'tahoma': '"Tahoma", "DejaVu Sans", sans-serif',
-  'verdana': '"Verdana", "DejaVu Sans", sans-serif',
-  'isocpeur': '"ISOCPEUR", "Arial Narrow", sans-serif',
-  'isocteur': '"ISOCTEUR", "Arial Narrow", sans-serif',
+  tahoma: '"Tahoma", "DejaVu Sans", sans-serif',
+  verdana: '"Verdana", "DejaVu Sans", sans-serif',
+  isocpeur: '"ISOCPEUR", "Arial Narrow", sans-serif',
+  isocteur: '"ISOCTEUR", "Arial Narrow", sans-serif',
   'microsoft jhenghei ui': '"Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif',
 };
 
@@ -159,7 +175,9 @@ function textFont(v: FontChoice): TextFont {
   if (!f) {
     // Sunucudan gelmemiş SHX yazı tipi tarayıcıda da yoktur: varsayılanla yazılır.
     const family =
-      v.font && !/\.shx$/i.test(v.font) ? (FONT_FAMILIES[v.font.toLowerCase()] ?? `"${v.font.replace(/"/g, '')}", ${FONT}`) : FONT;
+      v.font && !/\.shx$/i.test(v.font)
+        ? (FONT_FAMILIES[v.font.toLowerCase()] ?? `"${v.font.replace(/"/g, '')}", ${FONT}`)
+        : FONT;
     const prefix = `${v.italic ? 'italic ' : ''}${v.bold ? 'bold ' : ''}`;
     measureWith(`${prefix}${MEASURE_PX}px ${family}`);
     const ratio = measure.measureText('H').actualBoundingBoxAscent / MEASURE_PX;
@@ -197,7 +215,10 @@ function addShxFonts(r: DxfFonts) {
     if (!face) shxFaces.set(key, (face = { name: key, file: f.file, glyphs: new Map() }));
     const k = 1 / (f.above || 1);
     for (const [ch, [advance, strokes]] of Object.entries(f.glyphs))
-      face.glyphs.set(ch, { advance: advance * k, strokes: strokes.map((s) => Float32Array.from(s, (n, i) => (i % 2 ? -n : n) * k)) });
+      face.glyphs.set(ch, {
+        advance: advance * k,
+        strokes: strokes.map((s) => Float32Array.from(s, (n, i) => (i % 2 ? -n : n) * k)),
+      });
   }
   // Yazı genişlikleri yeni yazı tipiyle yeniden ölçülür.
   wrapped = new WeakMap();
@@ -251,7 +272,14 @@ function textWidth(text: string, v: FontChoice): number {
  * Yazıyı taban çizgisinin sol ucu (x, y) olacak biçimde yazar; büyük harf yüksekliği capPx. SHX yazı tipinde harfler
  * 1 piksellik çizgilerdir (AutoCAD'deki gibi), rengi dolgu rengidir.
  */
-function writeText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, capPx: number, v: FontChoice) {
+function writeText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  capPx: number,
+  v: FontChoice,
+) {
   const face = shxFace(v.font);
   if (!face) {
     ctx.font = fontAt(textFont(v), capPx);
@@ -341,7 +369,8 @@ function spanWidth(text: string, s: DxfTextSpan, scale = 1): number {
 
 /** Yığının genişliği: kısımlar üst üste (en genişi) ya da eğik kesirde yan yana, aralarında tam boy eğik çizgi. */
 function stackWidth([top, bottom]: [string, string], s: DxfTextSpan): number {
-  const a = spanWidth(top, s, STACK_SCALE), b = spanWidth(bottom, s, STACK_SCALE);
+  const a = spanWidth(top, s, STACK_SCALE),
+    b = spanWidth(bottom, s, STACK_SCALE);
   return s.stack === '#' ? a + spanWidth('/', s) + b : Math.max(a, b);
 }
 
@@ -362,7 +391,16 @@ function textLayout(v: DxfEntity): TextLayout {
   const text = v.text ?? '';
   const spans: DxfTextSpan[] = v.spans?.length
     ? v.spans
-    : [{ start: 0, height: v.height || 1, widthFactor: v.widthFactor, font: v.font, bold: v.bold, italic: v.italic }];
+    : [
+        {
+          start: 0,
+          height: v.height || 1,
+          widthFactor: v.widthFactor,
+          font: v.font,
+          bold: v.bold,
+          italic: v.italic,
+        },
+      ];
   // Bölümler başlangıçlarına göre sıralıdır: i. karakterin bölümü ve bir bölümün sonu.
   const spanAt = (i: number) => {
     let k = 0;
@@ -372,36 +410,48 @@ function textLayout(v: DxfEntity): TextLayout {
   const spanEnd = (k: number) => (k + 1 < spans.length ? spans[k + 1].start : text.length);
   const column = v.width ?? 0;
   const anchor = 'lcr'[((v.attachment ?? 1) - 1) % 3];
-  const placed: { runs: TextRun[]; end: number; right: number; align: string; height: number }[] = [];
+  const placed: { runs: TextRun[]; end: number; right: number; align: string; height: number }[] =
+    [];
   let a = 0;
   text.split('\n').forEach((paragraph, p) => {
     const b = a + paragraph.length;
     const format = v.paragraphs?.[p];
-    const indent = format?.indent ?? 0, left = format?.left ?? 0, right = format?.right ?? 0;
+    const indent = format?.indent ?? 0,
+      left = format?.left ?? 0,
+      right = format?.right ?? 0;
     const align = v.alignment?.[p] ?? anchor;
     const stops = [...(format?.tabs ?? []), ...(indent < 0 ? [left] : [])].sort((x, y) => x - y);
     const tabSize = format?.tabSize || 4 * (v.height || 1);
-    const nextStop = (x: number) => stops.find((s) => s > x + 1e-9) ?? (Math.floor(x / tabSize + 1e-9) + 1) * tabSize;
+    const nextStop = (x: number) =>
+      stops.find((s) => s > x + 1e-9) ?? (Math.floor(x / tabSize + 1e-9) + 1) * tabSize;
     // [from, to) karakterlerini start'tan başlayarak yerleştirir.
     const place = (from: number, to: number, start: number) => {
       const runs: TextRun[] = [];
       let x = start;
       for (let k = spanAt(from), i = from; i < to && k < spans.length; k++) {
-        const s = spans[k], end = Math.min(to, spanEnd(k));
+        const s = spans[k],
+          end = Math.min(to, spanEnd(k));
         if (s.stack) {
-          const whole = text.slice(s.start, spanEnd(k)), split = s.split ?? 0;
-          const stack: [string, string] = [whole.slice(0, split), whole.slice(split + (split > 0 && split < whole.length ? 1 : 0))];
+          const whole = text.slice(s.start, spanEnd(k)),
+            split = s.split ?? 0;
+          const stack: [string, string] = [
+            whole.slice(0, split),
+            whole.slice(split + (split > 0 && split < whole.length ? 1 : 0)),
+          ];
           const width = stackWidth(stack, s);
           runs.push({ text: '', x, width, rise: 0, span: s, stack });
           x += width;
         } else
-          text.slice(i, end).split('\t').forEach((part, j) => {
-            if (j > 0) x = nextStop(x);
-            if (!part) return;
-            const width = spanWidth(part, s);
-            runs.push({ text: part, x, width, rise: 0, span: s });
-            x += width;
-          });
+          text
+            .slice(i, end)
+            .split('\t')
+            .forEach((part, j) => {
+              if (j > 0) x = nextStop(x);
+              if (!part) return;
+              const width = spanWidth(part, s);
+              runs.push({ text: part, x, width, rise: 0, span: s });
+              x += width;
+            });
         i = end;
       }
       return { runs, end: x };
@@ -411,12 +461,16 @@ function textLayout(v: DxfEntity): TextLayout {
       // Ortalı ve sağa dayalı satırda sondaki boşluklar hizaya katılmaz.
       if (align !== 'l') while (to > from && text[to - 1] === ' ') to--;
       const { runs, end } = place(from, to, start);
-      const height = runs.length ? Math.max(...runs.map((r) => r.span.height)) : spans[spanAt(from)].height;
+      const height = runs.length
+        ? Math.max(...runs.map((r) => r.span.height))
+        : spans[spanAt(from)].height;
       for (const r of runs) r.rise = ((height - r.span.height) * (r.span.verticalAlign ?? 0)) / 2;
       placed.push({ runs, end, right, align, height });
     };
     // Satır sözcük sınırlarından (boşluklar) bölünür: last, satıra son sığan sözcüğün sonu.
-    let from = a, start = left + indent, last = -1;
+    let from = a,
+      start = left + indent,
+      last = -1;
     for (let k = a; k <= b; k++) {
       if (k < b && text[k] !== ' ') continue;
       if (last > from && place(from, k, start).end > limit) {
@@ -449,7 +503,14 @@ function textLayout(v: DxfEntity): TextLayout {
  * yazılır. Alt çizgi taban çizgisinin altında, üst çizgi harflerin üstünde, üstü çizili çizgi ortadadır. Yığında
  * kısımlar küçük yazılır: kesirde çizginin üstünde ve altında ortalı, toleransta sola dayalı, eğik kesirde yan yana.
  */
-function drawRun(ctx: CanvasRenderingContext2D, r: TextRun, x: number, y: number, k: number, fill: string) {
+function drawRun(
+  ctx: CanvasRenderingContext2D,
+  r: TextRun,
+  x: number,
+  y: number,
+  k: number,
+  fill: string,
+) {
   const s = r.span;
   const wf = s.widthFactor || 1;
   const px = s.height * k; // büyük harf yüksekliği
@@ -463,13 +524,15 @@ function drawRun(ctx: CanvasRenderingContext2D, r: TextRun, x: number, y: number
   if (r.stack) {
     const [top, bottom] = r.stack;
     const small = px * STACK_SCALE;
-    const a = textWidth(top, s) * small, b = textWidth(bottom, s) * small;
+    const a = textWidth(top, s) * small,
+      b = textWidth(bottom, s) * small;
     if (s.stack === '#') {
       writeText(ctx, top, 0, -px * 0.45, small, s);
       writeText(ctx, '/', a, 0, px, s);
       writeText(ctx, bottom, a + textWidth('/', s) * px, px * 0.05, small, s);
     } else {
-      const w = Math.max(a, b), centered = s.stack === '/';
+      const w = Math.max(a, b),
+        centered = s.stack === '/';
       writeText(ctx, top, centered ? (w - a) / 2 : 0, -px * 0.58, small, s);
       writeText(ctx, bottom, centered ? (w - b) / 2 : 0, px * 0.18, small, s);
       if (centered) ctx.fillRect(0, -px * 0.5 - line / 2, w, line);
@@ -587,16 +650,28 @@ function placeAlong(
   for (const s of c.shapes) {
     const offset = (c.ends[s.element] ?? 0) + (s.x ?? 0) * c.f;
     // Yalnızca yolun başından sonra başlayan dönemlerin şekilleri (önceki dönemin şekli yolun dışına taşardı).
-    for (let d = Math.max(0, Math.ceil((from - offset) / c.period)) * c.period + offset; d < to; d += c.period)
+    for (
+      let d = Math.max(0, Math.ceil((from - offset) / c.period)) * c.period + offset;
+      d < to;
+      d += c.period
+    )
       if (d >= from && !emit(s, at(d))) return false;
   }
   return true;
 }
 
 /** Doğru parçasının (x0, y0) + t (dx, dy) dikdörtgende kalan kısmı (Liang–Barsky); hiç kalmıyorsa boş. */
-function clipSegment(x0: number, y0: number, dx: number, dy: number, [minX, minY, maxX, maxY]: number[]): [number, number] | null {
-  let t0 = 0, t1 = 1;
-  const p = [-dx, dx, -dy, dy], q = [x0 - minX, maxX - x0, y0 - minY, maxY - y0];
+function clipSegment(
+  x0: number,
+  y0: number,
+  dx: number,
+  dy: number,
+  [minX, minY, maxX, maxY]: number[],
+): [number, number] | null {
+  let t0 = 0,
+    t1 = 1;
+  const p = [-dx, dx, -dy, dy],
+    q = [x0 - minX, maxX - x0, y0 - minY, maxY - y0];
   for (let i = 0; i < 4; i++) {
     if (p[i] === 0) {
       if (q[i] < 0) return null;
@@ -615,14 +690,24 @@ function clipSegment(x0: number, y0: number, dx: number, dy: number, [minX, minY
 }
 
 /** Şekilleri çoklu çizgi boyunca yerleştirir (ekran noktaları x, y, x, y…); yalnızca dikdörtgende görünen parçalarda. */
-function placeOnPolyline(c: ComplexPattern, pts: number[], rect: number[], emit: (s: DxfLinetypeShape, p: PathPoint) => boolean) {
+function placeOnPolyline(
+  c: ComplexPattern,
+  pts: number[],
+  rect: number[],
+  emit: (s: DxfLinetypeShape, p: PathPoint) => boolean,
+) {
   let base = 0;
   for (let i = 0; i + 3 < pts.length; i += 2) {
-    const x0 = pts[i], y0 = pts[i + 1], dx = pts[i + 2] - x0, dy = pts[i + 3] - y0;
+    const x0 = pts[i],
+      y0 = pts[i + 1],
+      dx = pts[i + 2] - x0,
+      dy = pts[i + 3] - y0;
     const length = Math.hypot(dx, dy);
     const t = length > 0 ? clipSegment(x0, y0, dx, dy, rect) : null;
     if (t) {
-      const ux = dx / length, uy = dy / length, start = base;
+      const ux = dx / length,
+        uy = dy / length,
+        start = base;
       const at = (d: number): PathPoint => [x0 + ux * (d - start), y0 + uy * (d - start), ux, uy];
       if (!placeAlong(c, base + t[0] * length, base + t[1] * length, at, emit)) return;
     }
@@ -650,7 +735,9 @@ function placeOnArc(
   const [minX, minY, maxX, maxY] = rect;
   if (r <= 0 || cx + r < minX || cx - r > maxX || cy + r < minY || cy - r > maxY) return;
   const at = (d: number): PathPoint => {
-    const a = a1 - d / r, cos = Math.cos(a), sin = Math.sin(a);
+    const a = a1 - d / r,
+      cos = Math.cos(a),
+      sin = Math.sin(a);
     return [cx + r * cos, cy + r * sin, sin, -cos];
   };
   const ranges: [number, number][] = [];
@@ -663,7 +750,8 @@ function placeOnArc(
       [maxX, maxY],
       [minX, maxY],
     ].map(([x, y]) => ((((Math.atan2(y - cy, x - cx) - ref) % TAU) + 3 * Math.PI) % TAU) - Math.PI);
-    const hi = ref + Math.max(...rel), span = Math.max(...rel) - Math.min(...rel);
+    const hi = ref + Math.max(...rel),
+      span = Math.max(...rel) - Math.min(...rel);
     // Yay hi açısına başından (a1 - hi) / 2π artığı kadar dönünce varır, sonra span boyunca görünür kalır.
     const start = (((a1 - hi) % TAU) + TAU) % TAU;
     const add = (a: number, b: number) => {
@@ -684,8 +772,15 @@ const MIN_GRADIENT_PX = 6;
 
 /** Desen çizgi ailesinin yönü, normali ve iki çizgisi arasındaki (normal yönünde, işaretli) aralık. */
 function patternAxes(line: DxfHatchLine) {
-  const a = (line.angle * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a);
-  return { dx, dy, spacing: -line.offset[0] * dy + line.offset[1] * dx, base: -line.base[0] * dy + line.base[1] * dx };
+  const a = (line.angle * Math.PI) / 180,
+    dx = Math.cos(a),
+    dy = Math.sin(a);
+  return {
+    dx,
+    dy,
+    spacing: -line.offset[0] * dy + line.offset[1] * dx,
+    base: -line.base[0] * dy + line.base[1] * dx,
+  };
 }
 
 /**
@@ -696,14 +791,16 @@ function patternDashes(dashes: number[], length: number, k: number): number[] {
   const out = dashArray(dashes, k);
   const gaps = out.reduce((sum, e, i) => sum + (i % 2 ? e : 0), 0);
   const excess = out.reduce((sum, e) => sum + e, 0) - length;
-  if (excess > 0 && gaps > excess) return out.map((e, i) => (i % 2 ? (e * (gaps - excess)) / gaps : e));
+  if (excess > 0 && gaps > excess)
+    return out.map((e, i) => (i % 2 ? (e * (gaps - excess)) / gaps : e));
   return out;
 }
 
 /** Kutudan (çizim birimi: minX, minY, maxX, maxY) geçen desen çizgilerinin ilk ve son adımı; geçen yoksa ilk > son. */
 function patternSteps(line: DxfHatchLine, box: number[]): [number, number] {
   const { dx, dy, spacing, base } = patternAxes(line);
-  let lo = Infinity, hi = -Infinity;
+  let lo = Infinity,
+    hi = -Infinity;
   for (const x of [box[0], box[2]])
     for (const y of [box[1], box[3]]) {
       const c = (-x * dy + y * dx - base) / spacing;
@@ -725,7 +822,8 @@ function drawPattern(
   view: { o: number; mx: number; my: number; w2: number; h2: number },
 ) {
   const { o, mx, my, w2, h2 } = view;
-  const X = (x: number) => (x - mx) * o + w2, Y = (y: number) => h2 - (y - my) * o;
+  const X = (x: number) => (x - mx) * o + w2,
+    Y = (y: number) => h2 - (y - my) * o;
   const baseAlpha = ctx.globalAlpha;
   ctx.save();
   ctx.clip(ringPath(v, view), 'evenodd');
@@ -737,11 +835,16 @@ function drawPattern(
     const period = line.dashes.reduce((sum, e) => sum + Math.abs(e), 0);
     const gapped = line.dashes.some((e) => e < 0);
     const dashed = gapped && period * o >= MIN_HATCH_SPACING_PX;
-    const alpha = gapped && !dashed ? Math.max(0.15, line.dashes.reduce((sum, e) => sum + Math.max(e, 0), 0) / period) : 1;
+    const alpha =
+      gapped && !dashed
+        ? Math.max(0.15, line.dashes.reduce((sum, e) => sum + Math.max(e, 0), 0) / period)
+        : 1;
     const path = new Path2D();
     for (let s = first; s <= last; s++) {
-      const px = line.base[0] + s * line.offset[0], py = line.base[1] + s * line.offset[1];
-      let t1 = Infinity, t2 = -Infinity;
+      const px = line.base[0] + s * line.offset[0],
+        py = line.base[1] + s * line.offset[1];
+      let t1 = Infinity,
+        t2 = -Infinity;
       for (const x of [box[0], box[2]])
         for (const y of [box[1], box[3]]) {
           const t = (x - px) * dx + (y - py) * dy;
@@ -760,14 +863,19 @@ function drawPattern(
 }
 
 /** Taramanın sınır halkaları ekran yolunda; çift-tek kuralıyla doldurulunca adalar boş kalır. */
-function ringPath(v: DxfEntity, view: { o: number; mx: number; my: number; w2: number; h2: number }): Path2D {
+function ringPath(
+  v: DxfEntity,
+  view: { o: number; mx: number; my: number; w2: number; h2: number },
+): Path2D {
   const { o, mx, my, w2, h2 } = view;
-  const n = v.points, rings = v.rings?.length ? v.rings : [0];
+  const n = v.points,
+    rings = v.rings?.length ? v.rings : [0];
   const path = new Path2D();
   rings.forEach((start, h) => {
     const end = rings[h + 1] ?? n.length;
     path.moveTo((n[start][0] - mx) * o + w2, h2 - (n[start][1] - my) * o);
-    for (let t = start + 1; t < end; t++) path.lineTo((n[t][0] - mx) * o + w2, h2 - (n[t][1] - my) * o);
+    for (let t = start + 1; t < end; t++)
+      path.lineTo((n[t][0] - mx) * o + w2, h2 - (n[t][1] - my) * o);
     path.closePath();
   });
   return path;
@@ -788,13 +896,25 @@ const GRADIENT_NAMES: Record<string, string> = {
 
 /** Degradenin rengi: gerçek renk olduğu gibi (açık zeminde beyaz uç da beyazdır), ACI ekran paletinden. */
 function gradientColor(color: number, aci: (color: number) => string): string {
-  return color >= TRUE_COLOR ? '#' + (color - TRUE_COLOR).toString(16).padStart(6, '0') : aci(color);
+  return color >= TRUE_COLOR
+    ? '#' + (color - TRUE_COLOR).toString(16).padStart(6, '0')
+    : aci(color);
 }
 
 /** İki #rrggbb rengin karışımı: k = 0 ilki, 1 ikincisi. */
 function mixColors(a: string, b: string, k: number): string {
-  const x = parseInt(a.slice(1, 7), 16), y = parseInt(b.slice(1, 7), 16);
-  return '#' + [16, 8, 0].map((s) => Math.round(((x >> s) & 255) * (1 - k) + ((y >> s) & 255) * k).toString(16).padStart(2, '0')).join('');
+  const x = parseInt(a.slice(1, 7), 16),
+    y = parseInt(b.slice(1, 7), 16);
+  return (
+    '#' +
+    [16, 8, 0]
+      .map((s) =>
+        Math.round(((x >> s) & 255) * (1 - k) + ((y >> s) & 255) * k)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
 }
 
 /** Tek renkli degradenin ikinci rengi: açıklık 0,5 rengin kendisi, 1'e doğru beyaza, 0'a doğru siyaha karışır. */
@@ -826,25 +946,34 @@ function drawGradient(
   const { o, mx, my, w2, h2 } = view;
   const path = ringPath(v, view);
   const a = ((g.angle ?? 0) * Math.PI) / 180;
-  const ux = Math.cos(a), uy = Math.sin(a);
+  const ux = Math.cos(a),
+    uy = Math.sin(a);
   // "Yukarı" ekseni açının 90° saat yönünün tersindedir; aynalı blokta öbür yandadır.
-  const vx = g.mirrored ? uy : -uy, vy = g.mirrored ? -ux : ux;
-  let u1 = Infinity, u2 = -Infinity, v1 = Infinity, v2 = -Infinity;
+  const vx = g.mirrored ? uy : -uy,
+    vy = g.mirrored ? -ux : ux;
+  let u1 = Infinity,
+    u2 = -Infinity,
+    v1 = Infinity,
+    v2 = -Infinity;
   for (const [x, y] of v.points) {
-    const pu = x * ux + y * uy, pv = x * vx + y * vy;
+    const pu = x * ux + y * uy,
+      pv = x * vx + y * vy;
     if (pu < u1) u1 = pu;
     if (pu > u2) u2 = pu;
     if (pv < v1) v1 = pv;
     if (pv > v2) v2 = pv;
   }
-  const hu = ((u2 - u1) / 2) * o, hv = ((v2 - v1) / 2) * o;
+  const hu = ((u2 - u1) / 2) * o,
+    hv = ((v2 - v1) / 2) * o;
   if (!(hu > 0.01 && hv > 0.01)) {
     ctx.fillStyle = c1;
     ctx.fill(path, 'evenodd');
     return;
   }
-  const cu = (u1 + u2) / 2, cv = (v1 + v2) / 2;
-  const cx = (cu * ux + cv * vx - mx) * o + w2, cy = h2 - (cu * uy + cv * vy - my) * o;
+  const cu = (u1 + u2) / 2,
+    cv = (v1 + v2) / 2;
+  const cx = (cu * ux + cv * vx - mx) * o + w2,
+    cy = h2 - (cu * uy + cv * vy - my) * o;
   ctx.save();
   ctx.clip(path, 'evenodd');
   // Çerçeveden ekrana: x ekseni degrade yönü, y ekseni "yukarı" (ekranda y aşağı doğrudur).
@@ -890,9 +1019,14 @@ function drawGradient(
  * MTEXT bağlantı noktasından yazı bloğunun sol alt köşesine (son satırın taban çizgisi) kayma, yazı eksenlerinde:
  * 1–3 üst, 4–6 orta, 7–9 alt; sütun sol, orta, sağ. Bağlantı yoksa (TEXT) kayma sıfırdır.
  */
-function attachmentOffset(attachment: number | null | undefined, width: number, height: number): [number, number] {
+function attachmentOffset(
+  attachment: number | null | undefined,
+  width: number,
+  height: number,
+): [number, number] {
   if (!attachment || attachment < 1 || attachment > 9) return [0, 0];
-  const column = (attachment - 1) % 3, row = Math.floor((attachment - 1) / 3);
+  const column = (attachment - 1) % 3,
+    row = Math.floor((attachment - 1) / 3);
   return [(-width * column) / 2, (-height * (2 - row)) / 2];
 }
 
@@ -902,7 +1036,8 @@ function attachmentOffset(attachment: number | null | undefined, width: number, 
  * boşluk kalmaz). Ekranda bir pikselden ince kenarlar `thin` yoluna ince çizgi olarak eklenir.
  */
 function addBands(band: Path2D, thin: Path2D, s: [number, number][], widths: number[], k: number) {
-  let left: [number, number][] = [], right: [number, number][] = [];
+  let left: [number, number][] = [],
+    right: [number, number][] = [];
   const close = () => {
     if (left.length > 1) {
       band.moveTo(...left[0]);
@@ -915,8 +1050,11 @@ function addBands(band: Path2D, thin: Path2D, s: [number, number][], widths: num
   };
   let previous: [number, number] | null = null;
   for (let e = 0; e < widths.length / 2; e++) {
-    const [ax, ay] = s[e], [bx, by] = s[(e + 1) % s.length];
-    const start = (widths[2 * e] * k) / 2, end = (widths[2 * e + 1] * k) / 2, length = Math.hypot(bx - ax, by - ay);
+    const [ax, ay] = s[e],
+      [bx, by] = s[(e + 1) % s.length];
+    const start = (widths[2 * e] * k) / 2,
+      end = (widths[2 * e + 1] * k) / 2,
+      length = Math.hypot(bx - ax, by - ay);
     if (!length || Math.max(start, end) < 0.5) {
       close();
       previous = null;
@@ -930,7 +1068,8 @@ function addBands(band: Path2D, thin: Path2D, s: [number, number][], widths: num
     const turn = previous ? 1 + previous[0] * n[0] + previous[1] * n[1] : 0;
     if (previous && widths[2 * e - 1] === widths[2 * e] && turn > 0.2) {
       // Sivri birleşim: iki normalin açıortayı, köşede genişliği koruyacak kadar uzatılır (çok keskin dönüşte kesilir).
-      const mx = (previous[0] + n[0]) / turn, my = (previous[1] + n[1]) / turn;
+      const mx = (previous[0] + n[0]) / turn,
+        my = (previous[1] + n[1]) / turn;
       left[left.length - 1] = [ax + mx * start, ay + my * start];
       right[right.length - 1] = [ax - mx * start, ay - my * start];
     } else {
@@ -949,7 +1088,10 @@ function addBands(band: Path2D, thin: Path2D, s: [number, number][], widths: num
 function boxes(entities: DxfEntity[]): Float64Array {
   const k = new Float64Array(entities.length * 4);
   entities.forEach((v, i) => {
-    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    let x1 = Infinity,
+      y1 = Infinity,
+      x2 = -Infinity,
+      y2 = -Infinity;
     for (const [x, y] of v.points) {
       if (x < x1) x1 = x;
       if (x > x2) x2 = x;
@@ -957,7 +1099,15 @@ function boxes(entities: DxfEntity[]): Float64Array {
       if (y > y2) y2 = y;
     }
     if (v.radius && v.points.length) {
-      k.set(circularExtent(v.points[0], v.radius, v.type === 'ARC' ? v.startAngle : null, v.type === 'ARC' ? v.endAngle : null), i * 4);
+      k.set(
+        circularExtent(
+          v.points[0],
+          v.radius,
+          v.type === 'ARC' ? v.startAngle : null,
+          v.type === 'ARC' ? v.endAngle : null,
+        ),
+        i * 4,
+      );
       return;
     }
     // Geniş çoklu çizgi noktalarının iki yanına yarı genişliği kadar taşar.
@@ -974,7 +1124,8 @@ function boxes(entities: DxfEntity[]): Float64Array {
     // Dönük yazı her yöne uzayabilir; kutu yazının en uzun kenarı kadar genişletilir.
     const r = b.width + b.height;
     if (v.angle) k.set([x1 - r, y1 - r, x2 + r, y2 + r], i * 4);
-    else k.set([x1 + b.left, y1 + b.bottom, x2 + b.left + b.width, y2 + b.bottom + b.height], i * 4);
+    else
+      k.set([x1 + b.left, y1 + b.bottom, x2 + b.left + b.width, y2 + b.bottom + b.height], i * 4);
   });
   return k;
 }
@@ -988,7 +1139,9 @@ function textBlock(v: DxfEntity): { left: number; bottom: number; width: number;
   const h = v.height ?? 0;
   const layout = laidOut(v) ? textLayout(v) : null;
   const lines = layout ? [] : textLines(v);
-  const width = layout ? layout.width : Math.max(0, ...lines.map((t) => t.length)) * h * 0.6 * (v.widthFactor || 1);
+  const width = layout
+    ? layout.width
+    : Math.max(0, ...lines.map((t) => t.length)) * h * 0.6 * (v.widthFactor || 1);
   const height = layout ? layout.height : h + Math.max(0, lines.length - 1) * LINE_SPACING * h;
   const [dx, dy] = attachmentOffset(v.attachment, width, height);
   return { left: v.backward ? -dx - width : dx, bottom: dy, width, height };
@@ -998,9 +1151,18 @@ function textBlock(v: DxfEntity): { left: number; bottom: number; width: number;
  * Okunamayacak kadar küçük yazının yeri, karşılaştırmada değişiklik gözden kaçmasın diye: yazı bloğu yarı saydam
  * boyanır; kesik desen verilirse (silinen) yalnızca çerçevesi kesik çizilir. Blok ekranda en az 2 piksel olur.
  */
-function drawTextBlock(ctx: CanvasRenderingContext2D, v: DxfEntity, sx: number, sy: number, o: number, color: string, dash?: string) {
+function drawTextBlock(
+  ctx: CanvasRenderingContext2D,
+  v: DxfEntity,
+  sx: number,
+  sy: number,
+  o: number,
+  color: string,
+  dash?: string,
+) {
   const b = textBlock(v);
-  const w = Math.max(b.width * o, 2), h = Math.max(b.height * o, 2);
+  const w = Math.max(b.width * o, 2),
+    h = Math.max(b.height * o, 2);
   ctx.save();
   ctx.translate(sx, sy);
   // Y ekseni ters olduğundan saat yönünün tersindeki açı ekranda eksi yönde döner.
@@ -1018,29 +1180,44 @@ function drawTextBlock(ctx: CanvasRenderingContext2D, v: DxfEntity, sx: number, 
   ctx.restore();
 }
 
-const contains = (outer: DxfBox, inner: DxfBox) => inner.minX >= outer.minX && inner.minY >= outer.minY && inner.maxX <= outer.maxX && inner.maxY <= outer.maxY;
+const contains = (outer: DxfBox, inner: DxfBox) =>
+  inner.minX >= outer.minX &&
+  inner.minY >= outer.minY &&
+  inner.maxX <= outer.maxX &&
+  inner.maxY <= outer.maxY;
 
 /** Görünüm penceresinde kağıttaki noktanın modeldeki karşılığı (pencere ölçeği ve dönüşüyle). */
 function paperToModel(vp: DxfViewport, x: number, y: number): Point {
   const t = (-(vp.twist ?? 0) * Math.PI) / 180;
-  const c = Math.cos(t) / vp.scale, s = Math.sin(t) / vp.scale;
-  const dx = x - vp.center[0], dy = y - vp.center[1];
+  const c = Math.cos(t) / vp.scale,
+    s = Math.sin(t) / vp.scale;
+  const dx = x - vp.center[0],
+    dy = y - vp.center[1];
   return { x: vp.viewCenter[0] + c * dx - s * dy, y: vp.viewCenter[1] + s * dx + c * dy };
 }
 
 /** Model noktasının pencereden kâğıda düştüğü yer (paperToModel'in tersi). */
 function modelToPaper(vp: DxfViewport, x: number, y: number): Point {
   const t = ((vp.twist ?? 0) * Math.PI) / 180;
-  const c = Math.cos(t) * vp.scale, s = Math.sin(t) * vp.scale;
-  const dx = x - vp.viewCenter[0], dy = y - vp.viewCenter[1];
+  const c = Math.cos(t) * vp.scale,
+    s = Math.sin(t) * vp.scale;
+  const dx = x - vp.viewCenter[0],
+    dy = y - vp.viewCenter[1];
   return { x: vp.center[0] + c * dx - s * dy, y: vp.center[1] + s * dx + c * dy };
 }
 
 /** Pencerenin kağıttaki sınırı: kırpma çokgeni ya da dikdörtgeni. */
 function viewportOutline(vp: DxfViewport): [number, number][] {
   if (vp.clip?.length) return vp.clip;
-  const [cx, cy] = vp.center, w = vp.width / 2, h = vp.height / 2;
-  return [[cx - w, cy - h], [cx + w, cy - h], [cx + w, cy + h], [cx - w, cy + h]];
+  const [cx, cy] = vp.center,
+    w = vp.width / 2,
+    h = vp.height / 2;
+  return [
+    [cx - w, cy - h],
+    [cx + w, cy - h],
+    [cx + w, cy + h],
+    [cx - w, cy + h],
+  ];
 }
 
 /** Kağıttaki nokta pencerenin içinde mi (çift-tek kuralıyla). */
@@ -1048,13 +1225,37 @@ function insideViewport(vp: DxfViewport, x: number, y: number): boolean {
   const n = viewportOutline(vp);
   let inside = false;
   for (let i = 0, j = n.length - 1; i < n.length; j = i++)
-    if (n[i][1] > y !== n[j][1] > y && x < ((n[j][0] - n[i][0]) * (y - n[i][1])) / (n[j][1] - n[i][1]) + n[i][0]) inside = !inside;
+    if (
+      n[i][1] > y !== n[j][1] > y &&
+      x < ((n[j][0] - n[i][0]) * (y - n[i][1])) / (n[j][1] - n[i][1]) + n[i][0]
+    )
+      inside = !inside;
   return inside;
 }
 
 /** AutoCAD renk indeksi (ACI) → ekran rengi. Açık zeminde okunabilirlik için sarı/camgöbeği koyulaştırıldı. */
-const ACI_LIGHT: Record<number, string> = { 1: '#d32f2f', 2: '#b8860b', 3: '#2e7d32', 4: '#00838f', 5: '#1565c0', 6: '#ad1457', 7: '#1f2937', 8: '#6b7280', 9: '#9ca3af' };
-const ACI_DARK: Record<number, string> = { 1: '#f87171', 2: '#facc15', 3: '#4ade80', 4: '#22d3ee', 5: '#60a5fa', 6: '#f472b6', 7: '#e5e7eb', 8: '#9ca3af', 9: '#6b7280' };
+const ACI_LIGHT: Record<number, string> = {
+  1: '#d32f2f',
+  2: '#b8860b',
+  3: '#2e7d32',
+  4: '#00838f',
+  5: '#1565c0',
+  6: '#ad1457',
+  7: '#1f2937',
+  8: '#6b7280',
+  9: '#9ca3af',
+};
+const ACI_DARK: Record<number, string> = {
+  1: '#f87171',
+  2: '#facc15',
+  3: '#4ade80',
+  4: '#22d3ee',
+  5: '#60a5fa',
+  6: '#f472b6',
+  7: '#e5e7eb',
+  8: '#9ca3af',
+  9: '#6b7280',
+};
 
 /**
  * 10–255 arası ACI renkleri AutoCAD paletinin düzeniyle üretilir: 10–249'da 24 ton (15°'lik), her tonda 5 parlaklık ×
@@ -1063,9 +1264,17 @@ const ACI_DARK: Record<number, string> = { 1: '#f87171', 2: '#facc15', 3: '#4ade
 function aciPalette(dark: boolean): string[] {
   const p: string[] = [];
   const hex = (r: number, g: number, b: number) =>
-    '#' + [r, g, b].map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
+    '#' +
+    [r, g, b]
+      .map((c) =>
+        Math.round(c * 255)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('');
   for (let i = 10; i < 250; i++) {
-    const hue = Math.floor((i - 10) / 10) * 15, k = (i - 10) % 10;
+    const hue = Math.floor((i - 10) / 10) * 15,
+      k = (i - 10) % 10;
     let v = [1, 0.8, 0.6, 0.5, 0.3][k >> 1];
     const s = k % 2 ? 0.5 : 1;
     if (!dark) v *= 0.7;
@@ -1075,7 +1284,9 @@ function aciPalette(dark: boolean): string[] {
     };
     p[i] = hex(f(5), f(3), f(1));
   }
-  [0.2, 0.31, 0.43, 0.55, 0.67, 0.8].forEach((g, j) => (p[250 + j] = hex(dark ? g : g * 0.8, dark ? g : g * 0.8, dark ? g : g * 0.8)));
+  [0.2, 0.31, 0.43, 0.55, 0.67, 0.8].forEach(
+    (g, j) => (p[250 + j] = hex(dark ? g : g * 0.8, dark ? g : g * 0.8, dark ? g : g * 0.8)),
+  );
   return p;
 }
 const ACI_LIGHT_FULL = Object.assign(aciPalette(false), ACI_LIGHT);
@@ -1093,8 +1304,11 @@ const FIXED_COLOR = 0x2000000;
  * nesnelerinin beyaz zeminli önizleme resmi) AutoCAD'deki gibi olduğu gibi kalır.
  */
 function trueColor(color: number, dark: boolean): string {
-  let r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let r = (color >> 16) & 255,
+    g = (color >> 8) & 255,
+    b = color & 255;
+  const max = Math.max(r, g, b),
+    min = Math.min(r, g, b);
   const lightness = (max + min) / 510;
   if (!(color & FIXED_COLOR) && (dark ? lightness < 0.05 : lightness > 0.95)) {
     // HSL'de açıklığı l → 1 − l yapmak her kanala aynı kaymayı ekler (ton ve doygunluk değişmez).
@@ -1106,15 +1320,33 @@ function trueColor(color: number, dark: boolean): string {
 
 /** Renk değerinin (ACI ya da gerçek renk) ekran rengi; tanımsızsa boş. */
 function screenColor(color: number, dark: boolean): string | undefined {
-  return color >= TRUE_COLOR ? trueColor(color, dark) : (dark ? ACI_DARK_FULL : ACI_LIGHT_FULL)[color];
+  return color >= TRUE_COLOR
+    ? trueColor(color, dark)
+    : (dark ? ACI_DARK_FULL : ACI_LIGHT_FULL)[color];
 }
 
 /** Bilgi aracında tıklama toleransı (ekran pikseli). */
 const PICK_TOLERANCE_PX = 6;
 /** Disiplin renkleri (belge türü koduna göre), koyu ve açık zeminde okunur tonlarla; listede olmayan türler ek renklerden. */
 const DISCIPLINE_COLORS: Record<'dark' | 'light', Record<string, string>> = {
-  dark: { MIM: '#f87171', STA: '#60a5fa', ELK: '#fbbf24', MEK: '#4ade80', VAZ: '#c084fc', APL: '#22d3ee', DIG: '#fb923c' },
-  light: { MIM: '#dc2626', STA: '#2563eb', ELK: '#b45309', MEK: '#15803d', VAZ: '#7e22ce', APL: '#0e7490', DIG: '#c2410c' },
+  dark: {
+    MIM: '#f87171',
+    STA: '#60a5fa',
+    ELK: '#fbbf24',
+    MEK: '#4ade80',
+    VAZ: '#c084fc',
+    APL: '#22d3ee',
+    DIG: '#fb923c',
+  },
+  light: {
+    MIM: '#dc2626',
+    STA: '#2563eb',
+    ELK: '#b45309',
+    MEK: '#15803d',
+    VAZ: '#7e22ce',
+    APL: '#0e7490',
+    DIG: '#c2410c',
+  },
 };
 const EXTRA_DISCIPLINE_COLORS = ['#ec4899', '#14b8a6', '#84cc16', '#a78bfa', '#f472b6'];
 
@@ -1138,7 +1370,15 @@ interface Overlay {
 /** Nesneye yakalamada imlecin çevresinde aranan uzaklık (ekran pikseli). */
 const SNAP_PX = 10;
 /** Yakalamanın çalıştığı işaretleme araçları (iki noktalı ve çoklu çizgi); not, metin, serbest çizim ve vurgulamada yok. */
-const SNAPPING_MARKUPS: MarkupKind[] = ['line', 'polyline', 'rect', 'circle', 'cloud', 'arrow', 'dimension'];
+const SNAPPING_MARKUPS: MarkupKind[] = [
+  'line',
+  'polyline',
+  'rect',
+  'circle',
+  'cloud',
+  'arrow',
+  'dimension',
+];
 const SNAP_STORAGE_KEY = 'dxf-viewer.snap';
 
 /** Metin işaretlemesinin yazı yüksekliği, eklendiği andaki ekran pikseli (sonra çizimle büyüyüp küçülür). */
@@ -1173,8 +1413,10 @@ const ENTITY_NAMES: Record<string, string> = {
   '3DSOLID': 'Katı',
   OLE2FRAME: 'OLE nesnesi',
 };
-const entityName = (type: string) => (ENTITY_NAMES[type] ? `${ENTITY_NAMES[type]} (${type})` : type);
-const numberText = (n: number, digits = 2) => n.toLocaleString('tr-TR', { maximumFractionDigits: digits });
+const entityName = (type: string) =>
+  ENTITY_NAMES[type] ? `${ENTITY_NAMES[type]} (${type})` : type;
+const numberText = (n: number, digits = 2) =>
+  n.toLocaleString('tr-TR', { maximumFractionDigits: digits });
 const pointText = ([x, y]: [number, number]) => `X ${numberText(x, 3)} · Y ${numberText(y, 3)}`;
 
 /** Nesne bilgisi satırı; renk satırında örnek renk kutusu. */
@@ -1186,7 +1428,10 @@ interface InfoRow {
 
 @Component({
   selector: 'app-viewer',
-  host: { '(document:keydown)': 'onKey($event)', '(document:fullscreenchange)': 'onFullscreenChange()' },
+  host: {
+    '(document:keydown)': 'onKey($event)',
+    '(document:fullscreenchange)': 'onFullscreenChange()',
+  },
   imports: [FormsModule, RouterLink, LocalDatePipe, LocalNumberPipe],
   styleUrl: './viewer.css',
   templateUrl: './viewer.html',
@@ -1200,6 +1445,8 @@ export class Viewer implements OnInit {
   readonly id = input.required<string>();
   readonly fileId = input.required<string>();
   /** Dosya listesinden "Karşılaştır" ile açılınca: "previous" önceki sürümle (son iki sürüm), sayı o dosyayla karşılaştırılır. */
+  // Sorgu parametresi "compare" router input binding ile bağlanır; sınıfta aynı adda metot olduğundan takma ad gerekir.
+  // eslint-disable-next-line @angular-eslint/no-input-rename
   readonly compareWith = input<string | undefined>(undefined, { alias: 'compare' });
 
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
@@ -1215,7 +1462,11 @@ export class Viewer implements OnInit {
   protected readonly diff = signal<DxfComparison | null>(null);
   protected readonly comparing = signal(false);
   protected comparisonId: number | null = null;
-  protected readonly diffShown = signal<Record<ChangeKind, boolean>>({ added: true, deleted: true, changed: true });
+  protected readonly diffShown = signal<Record<ChangeKind, boolean>>({
+    added: true,
+    deleted: true,
+    changed: true,
+  });
   /** Seçili değişiklik alanı (diff().areas içindeki sıra); -1: seçili değil. */
   protected readonly areaIndex = signal(-1);
   protected readonly changeKinds: { kind: ChangeKind; label: string }[] = [
@@ -1230,9 +1481,16 @@ export class Viewer implements OnInit {
     const d = this.file();
     if (!d) return [];
     const version = new Map(this.versions().map((x) => [x.id, x.version]));
-    const disciplines = new Set(this.overlays().filter((o) => o.visible).map((o) => o.file.id));
+    const disciplines = new Set(
+      this.overlays()
+        .filter((o) => o.visible)
+        .map((o) => o.file.id),
+    );
     return this.allMarkups().filter(
-      (i) => i.fileId === d.id || (version.get(i.fileId) ?? Infinity) < d.version || disciplines.has(i.fileId),
+      (i) =>
+        i.fileId === d.id ||
+        (version.get(i.fileId) ?? Infinity) < d.version ||
+        disciplines.has(i.fileId),
     );
   });
 
@@ -1249,7 +1507,12 @@ export class Viewer implements OnInit {
   protected readonly overlayCandidates = computed(() => {
     const versions = new Set(this.versions().map((x) => x.id));
     return this.allFiles().filter(
-      (x) => x.isCurrent && x.hasDxf && !versions.has(x.id) && x.id !== this.file()?.id && !this.overlays().some((o) => o.file.id === x.id),
+      (x) =>
+        x.isCurrent &&
+        x.hasDxf &&
+        !versions.has(x.id) &&
+        x.id !== this.file()?.id &&
+        !this.overlays().some((o) => o.file.id === x.id),
     );
   });
   /** Disiplinler üst üste açıkken işaretlemenin ait olacağı dosya (EPYS-0018); boşsa açık dosya. */
@@ -1263,7 +1526,9 @@ export class Viewer implements OnInit {
 
   // ---- Nesneye yakalama: ölçüm ve çizim işaretlemesinde uç nokta, orta nokta, merkez ve kesişime yapışma.
   protected readonly snapOn = signal(true);
-  protected readonly snapKinds = signal<ReadonlySet<SnapKind>>(new Set(SNAP_KINDS.map((s) => s.kind)));
+  protected readonly snapKinds = signal<ReadonlySet<SnapKind>>(
+    new Set(SNAP_KINDS.map((s) => s.kind)),
+  );
   protected readonly snapKindList = SNAP_KINDS;
   /** İmlecin yakaladığı nokta; yoksa imleç serbest. */
   protected readonly snap = signal<SnapPoint | null>(null);
@@ -1290,26 +1555,39 @@ export class Viewer implements OnInit {
   protected readonly markupKind = signal<MarkupKind>('pin');
   protected readonly markupColor = signal(MARKUP_COLORS[0]);
   /** Çizilmekte olan işaretleme; tamamlanınca (done) not kutusu açılır. */
-  protected readonly draft = signal<{ kind: MarkupKind; points: Point[]; entities?: DxfEntity[]; done: boolean } | null>(null);
+  protected readonly draft = signal<{
+    kind: MarkupKind;
+    points: Point[];
+    entities?: DxfEntity[];
+    done: boolean;
+  } | null>(null);
   /** Serbest çizimde fare basılı. */
   private freehand = false;
   protected readonly saving = signal(false);
   /** Açıklama yazılan not. */
   protected readonly responding = signal<number | null>(null);
   protected responseText = '';
-  protected readonly markupHint = computed(() => MARKUP_TOOLS.find((t) => t.kind === this.markupKind())?.hint ?? '');
+  protected readonly markupHint = computed(
+    () => MARKUP_TOOLS.find((t) => t.kind === this.markupKind())?.hint ?? '',
+  );
   protected pdfPage = 1;
   protected readonly showResolved = signal(false);
   protected readonly selectedRegion = signal<DxfRegion | null>(null);
   protected regionFilter = '';
   /** Parçalı yüklenen çizimde ekrandaki varlık sayısı. */
-  protected readonly viewInfo = signal<{ shown: number; total: number; simplified: boolean } | null>(null);
+  protected readonly viewInfo = signal<{
+    shown: number;
+    total: number;
+    simplified: boolean;
+  } | null>(null);
   protected readonly viewLoading = signal(false);
 
   /** Aynı paftanın önceki sürümlerine bırakılan notlar da gösterilsin mi (revizyonda düzeltmeleri izlemek için). */
   protected readonly showPrevious = signal(true);
 
-  protected readonly isPdf = computed(() => this.file()?.fileName.toLowerCase().endsWith('.pdf') ?? false);
+  protected readonly isPdf = computed(
+    () => this.file()?.fileName.toLowerCase().endsWith('.pdf') ?? false,
+  );
   /**
    * Gösterilen görünüm: DXF çizimi ya da PDF/A pafta. Gömülü DXF'i olan PDF/A, DXF görünümünde açılır; kullanıcı PDF/A
    * görünümüne geçebilir (REQ-M05-25). DXF açılamazsa PDF/A gösterilir ve neden bildirilir (REQ-M05-26).
@@ -1366,25 +1644,37 @@ export class Viewer implements OnInit {
         { pattern, length: pattern.reduce((sum, e) => sum + Math.abs(e), 0) },
       ]),
     );
-    const shapes = new Map(Object.entries(d?.linetypeShapes ?? {}).map(([name, list]) => [name.toLowerCase(), list]));
-    const layers = new Map((d?.layers ?? []).filter((k) => k.linetype).map((k) => [k.name, k.linetype!]));
+    const shapes = new Map(
+      Object.entries(d?.linetypeShapes ?? {}).map(([name, list]) => [name.toLowerCase(), list]),
+    );
+    const layers = new Map(
+      (d?.layers ?? []).filter((k) => k.linetype).map((k) => [k.name, k.linetype!]),
+    );
     return { patterns, shapes, layers, scale: d?.linetypeScale || 1 };
   });
   /** Katmanların çizgi kalınlıkları ve varsayılan kalınlık (mm'nin yüzde biri). */
   private readonly lineweights = computed(() => {
     const d = this.dxf();
-    const layers = new Map((d?.layers ?? []).filter((k) => k.lineweight != null).map((k) => [k.name, k.lineweight!]));
+    const layers = new Map(
+      (d?.layers ?? []).filter((k) => k.lineweight != null).map((k) => [k.name, k.lineweight!]),
+    );
     return { layers, fallback: d?.lineweightDefault ?? 25 };
   });
   /** Saydam katmanların opaklıkları (0–255). */
   private readonly alphas = computed(
-    () => new Map((this.dxf()?.layers ?? []).filter((k) => k.alpha != null).map((k) => [k.name, k.alpha!])),
+    () =>
+      new Map(
+        (this.dxf()?.layers ?? []).filter((k) => k.alpha != null).map((k) => [k.name, k.alpha!]),
+      ),
   );
   /** Çizgi kalınlıkları gösteriliyor mu (AutoCAD'deki LWT düğmesi); çizim, dosyanın kendi ayarıyla ($LWDISPLAY) açılır. */
   protected readonly lineweightsShown = signal(false);
   /** Önceki sürümlere bırakılmış not sayısı (çözülenler dahil; yalnızca açık görünümün notları). */
   protected readonly previousCount = computed(
-    () => this.markups().filter((i) => this.markupVersion(i) !== null && this.markupSpace(i) === this.mode()).length,
+    () =>
+      this.markups().filter(
+        (i) => this.markupVersion(i) !== null && this.markupSpace(i) === this.mode(),
+      ).length,
   );
   protected readonly visibleMarkups = computed(() =>
     this.markups().filter(
@@ -1404,12 +1694,19 @@ export class Viewer implements OnInit {
     const versions = new Set(this.versions().map((x) => x.id));
     return this.allFiles()
       .filter((x) => x.hasDxf && !versions.has(x.id) && x.id !== this.file()?.id)
-      .sort((a, b) => a.discipline.localeCompare(b.discipline) || a.fileName.localeCompare(b.fileName, 'tr') || b.version - a.version);
+      .sort(
+        (a, b) =>
+          a.discipline.localeCompare(b.discipline) ||
+          a.fileName.localeCompare(b.fileName, 'tr') ||
+          b.version - a.version,
+      );
   });
 
   /** Karşılaştırmanın başlığı: aynı paftanın sürümlerinde "v1 → v2", ayrı dosyalarda dosya adları. */
   protected diffTitle(f: DxfComparison) {
-    return f.sameSheet === false ? `${f.before.fileName} → ${f.after.fileName}` : `v${f.before.version} → v${f.after.version}`;
+    return f.sameSheet === false
+      ? `${f.before.fileName} → ${f.after.fileName}`
+      : `v${f.before.version} → v${f.after.version}`;
   }
   /**
    * Alan ölçümünün alanı ve çevresi; kapanmamış şekilde imleç son köşe sayılır. Düzende köşelerin hepsi aynı görünüm
@@ -1418,16 +1715,23 @@ export class Viewer implements OnInit {
   protected readonly areaMeasure = computed(() => {
     const points = [...this.areaPoints()];
     const cursor = this.cursor();
-    if (!this.areaClosed() && cursor && this.tool() === 'area' && points.length) points.push(cursor);
+    if (!this.areaClosed() && cursor && this.tool() === 'area' && points.length)
+      points.push(cursor);
     if (points.length < 2) return null;
-    let area = 0, perimeter = 0;
+    let area = 0,
+      perimeter = 0;
     for (let i = 0; i < points.length; i++) {
-      const a = points[i], b = points[(i + 1) % points.length];
+      const a = points[i],
+        b = points[(i + 1) % points.length];
       area += a.x * b.y - b.x * a.y;
       // İki noktada kapanış kenarı ilk kenarın aynısıdır.
       if (i + 1 < points.length || points.length > 2) perimeter += Math.hypot(b.x - a.x, b.y - a.y);
     }
-    return { area: Math.abs(area) / 2, perimeter, scale: this.commonViewport(points)?.scale ?? null };
+    return {
+      area: Math.abs(area) / 2,
+      perimeter,
+      scale: this.commonViewport(points)?.scale ?? null,
+    };
   });
   /**
    * Tıklanan nesnenin özellikleri: tür, kaynağı, katman, renk, çizgi tipi, kalınlık, saydamlık ve ölçüleri. Düzende
@@ -1442,59 +1746,114 @@ export class Viewer implements OnInit {
     const lengthText = (n: number) => (onPaper ? this.paperLengthText(n) : this.lengthText(n));
     const layer = d.layers.find((k) => k.name === v.layer);
     const rows: InfoRow[] = [{ label: 'Tür', value: entityName(v.type) }];
-    if (this.inLayout()) rows.push({ label: 'Bulunduğu yer', value: onPaper ? 'Kağıt (düzen)' : 'Model (görünüm penceresinden)' });
+    if (this.inLayout())
+      rows.push({
+        label: 'Bulunduğu yer',
+        value: onPaper ? 'Kağıt (düzen)' : 'Model (görünüm penceresinden)',
+      });
     const source = p.source;
     if (source?.blockName) rows.push({ label: 'Blok', value: source.blockName });
-    else if (source && source.type !== v.type) rows.push({ label: 'Parçası olduğu nesne', value: entityName(source.type) });
+    else if (source && source.type !== v.type)
+      rows.push({ label: 'Parçası olduğu nesne', value: entityName(source.type) });
     rows.push({ label: 'Katman', value: v.layer, swatch: this.layerColor(layer?.color ?? 7) });
 
     const color = v.color;
     const own = color != null && (color >= TRUE_COLOR || (color > 0 && color < 256));
     const colorValue = !own
       ? `Katmana göre (${(layer?.color ?? 7) >= TRUE_COLOR ? this.rgbText(layer!.color) : 'ACI ' + (layer?.color ?? 7)})`
-      : color! >= TRUE_COLOR ? this.rgbText(color!) : `ACI ${color}`;
-    rows.push({ label: 'Renk', value: colorValue, swatch: this.layerColor(own ? color! : (layer?.color ?? 7)) });
+      : color! >= TRUE_COLOR
+        ? this.rgbText(color!)
+        : `ACI ${color}`;
+    rows.push({
+      label: 'Renk',
+      value: colorValue,
+      swatch: this.layerColor(own ? color! : (layer?.color ?? 7)),
+    });
 
     const isText = v.type === 'TEXT' || v.type === 'MTEXT';
     if (!isText && v.type !== 'POINT') {
-      rows.push({ label: 'Çizgi tipi', value: v.linetype ?? `Katmana göre (${layer?.linetype ?? 'Continuous'})` });
+      rows.push({
+        label: 'Çizgi tipi',
+        value: v.linetype ?? `Katmana göre (${layer?.linetype ?? 'Continuous'})`,
+      });
       const weight = (w: number | null | undefined) =>
-        w == null || w < 0 ? `varsayılan, ${numberText((d.lineweightDefault ?? 25) / 100)} mm` : `${numberText(w / 100)} mm`;
+        w == null || w < 0
+          ? `varsayılan, ${numberText((d.lineweightDefault ?? 25) / 100)} mm`
+          : `${numberText(w / 100)} mm`;
       rows.push({
         label: 'Çizgi kalınlığı',
-        value: v.lineweight == null ? `Katmana göre (${weight(layer?.lineweight)})` : v.lineweight === -2 ? 'Bloğa göre' : weight(v.lineweight),
+        value:
+          v.lineweight == null
+            ? `Katmana göre (${weight(layer?.lineweight)})`
+            : v.lineweight === -2
+              ? 'Bloğa göre'
+              : weight(v.lineweight),
       });
     }
     const alpha = v.alpha ?? layer?.alpha;
     if (alpha != null && alpha >= 0)
-      rows.push({ label: 'Saydamlık', value: `%${Math.round((1 - alpha / 255) * 100)}${v.alpha == null ? ' (katmana göre)' : ''}` });
+      rows.push({
+        label: 'Saydamlık',
+        value: `%${Math.round((1 - alpha / 255) * 100)}${v.alpha == null ? ' (katmana göre)' : ''}`,
+      });
 
     const n = v.points;
     switch (v.type) {
       case 'LINE':
-        rows.push({ label: 'Başlangıç', value: pointText(n[0]) }, { label: 'Bitiş', value: pointText(n[n.length - 1]) });
-        rows.push({ label: 'Açı', value: `${numberText((((Math.atan2(n[1][1] - n[0][1], n[1][0] - n[0][0]) * 180) / Math.PI) + 360) % 360)}°` });
+        rows.push(
+          { label: 'Başlangıç', value: pointText(n[0]) },
+          { label: 'Bitiş', value: pointText(n[n.length - 1]) },
+        );
+        rows.push({
+          label: 'Açı',
+          value: `${numberText(((Math.atan2(n[1][1] - n[0][1], n[1][0] - n[0][0]) * 180) / Math.PI + 360) % 360)}°`,
+        });
         break;
       case 'CIRCLE':
       case 'ARC':
-        rows.push({ label: 'Merkez', value: pointText(n[0]) }, { label: 'Yarıçap', value: lengthText(v.radius ?? 0) });
-        if (v.type === 'ARC') rows.push({ label: 'Açılar', value: `${numberText(v.startAngle ?? 0)}° – ${numberText(v.endAngle ?? 360)}°` });
+        rows.push(
+          { label: 'Merkez', value: pointText(n[0]) },
+          { label: 'Yarıçap', value: lengthText(v.radius ?? 0) },
+        );
+        if (v.type === 'ARC')
+          rows.push({
+            label: 'Açılar',
+            value: `${numberText(v.startAngle ?? 0)}° – ${numberText(v.endAngle ?? 360)}°`,
+          });
         break;
       case 'LWPOLYLINE':
       case 'POLYLINE':
-        rows.push({ label: 'Köşe sayısı', value: String(n.length) }, { label: 'Kapalı', value: v.isClosed ? 'Evet' : 'Hayır' });
-        if (v.widths?.length === 1) rows.push({ label: 'Genişlik', value: lengthText(v.widths[0]) });
+        rows.push(
+          { label: 'Köşe sayısı', value: String(n.length) },
+          { label: 'Kapalı', value: v.isClosed ? 'Evet' : 'Hayır' },
+        );
+        if (v.widths?.length === 1)
+          rows.push({ label: 'Genişlik', value: lengthText(v.widths[0]) });
         break;
       case 'HATCH':
       case 'SOLID':
         if (v.gradient) {
           const g = v.gradient;
-          const details = [GRADIENT_NAMES[g.name] ?? g.name, g.angle ? `${numberText(g.angle)}°` : '', g.shift ? 'ortalanmamış' : ''];
+          const details = [
+            GRADIENT_NAMES[g.name] ?? g.name,
+            g.angle ? `${numberText(g.angle)}°` : '',
+            g.shift ? 'ortalanmamış' : '',
+          ];
           rows.push({ label: 'Dolgu', value: `Degrade: ${details.filter(Boolean).join(', ')}` });
           const aci = (c: number) => this.layerColor(c && c < 256 ? c : (layer?.color ?? 7));
-          const name = (c: number) => (c >= TRUE_COLOR ? this.rgbText(c) : c > 0 && c < 256 ? `ACI ${c}` : 'Katmana göre');
-          rows.push({ label: 'Degrade rengi 1', value: name(g.color1), swatch: gradientColor(g.color1, aci) });
-          if (g.color2 != null) rows.push({ label: 'Degrade rengi 2', value: name(g.color2), swatch: gradientColor(g.color2, aci) });
+          const name = (c: number) =>
+            c >= TRUE_COLOR ? this.rgbText(c) : c > 0 && c < 256 ? `ACI ${c}` : 'Katmana göre';
+          rows.push({
+            label: 'Degrade rengi 1',
+            value: name(g.color1),
+            swatch: gradientColor(g.color1, aci),
+          });
+          if (g.color2 != null)
+            rows.push({
+              label: 'Degrade rengi 2',
+              value: name(g.color2),
+              swatch: gradientColor(g.color2, aci),
+            });
           else
             rows.push({
               label: 'Degrade rengi 2',
@@ -1502,18 +1861,35 @@ export class Viewer implements OnInit {
               swatch: tintColor(gradientColor(g.color1, aci), g.tint ?? 1),
             });
         } else if (v.pattern) rows.push({ label: 'Desen', value: v.pattern });
-        if (v.rings && v.rings.length > 1) rows.push({ label: 'Sınır sayısı', value: String(v.rings.length) });
+        if (v.rings && v.rings.length > 1)
+          rows.push({ label: 'Sınır sayısı', value: String(v.rings.length) });
         break;
       default:
         if (isText || v.type === 'POINT') rows.push({ label: 'Konum', value: pointText(n[0]) });
     }
     if (isText) {
-      rows.push({ label: 'Yazı', value: v.text ?? '' }, { label: 'Yazı yüksekliği', value: lengthText(v.height ?? 0) });
+      rows.push(
+        { label: 'Yazı', value: v.text ?? '' },
+        { label: 'Yazı yüksekliği', value: lengthText(v.height ?? 0) },
+      );
       if (v.angle) rows.push({ label: 'Açı', value: `${numberText(v.angle)}°` });
-      rows.push({ label: 'Yazı tipi', value: [fontLabel(v.font), v.bold ? 'kalın' : '', v.italic ? 'italik' : ''].filter(Boolean).join(', ') });
+      rows.push({
+        label: 'Yazı tipi',
+        value: [fontLabel(v.font), v.bold ? 'kalın' : '', v.italic ? 'italik' : '']
+          .filter(Boolean)
+          .join(', '),
+      });
     }
-    if (p.length != null) rows.push({ label: v.isClosed || v.type === 'CIRCLE' ? 'Çevre' : 'Uzunluk', value: lengthText(p.length) });
-    if (p.area != null) rows.push({ label: 'Alan', value: onPaper ? this.paperAreaText(p.area) : this.areaText(p.area) });
+    if (p.length != null)
+      rows.push({
+        label: v.isClosed || v.type === 'CIRCLE' ? 'Çevre' : 'Uzunluk',
+        value: lengthText(p.length),
+      });
+    if (p.area != null)
+      rows.push({
+        label: 'Alan',
+        value: onPaper ? this.paperAreaText(p.area) : this.areaText(p.area),
+      });
     if (source?.handle) rows.push({ label: 'AutoCAD tanıtıcısı', value: source.handle });
     return rows;
   });
@@ -1526,7 +1902,9 @@ export class Viewer implements OnInit {
     const o = this.measurement();
     return o?.b ? this.distanceText(o.a, o.b) : '';
   });
-  protected readonly unitName = computed(() => ({ 4: 'mm', 5: 'cm', 6: 'm' })[this.dxf()?.unit ?? 6] ?? 'birim');
+  protected readonly unitName = computed(
+    () => ({ 4: 'mm', 5: 'cm', 6: 'm' })[this.dxf()?.unit ?? 6] ?? 'birim',
+  );
 
   // Görünüm: dünya koordinatındaki merkez ve ölçek (piksel / birim).
   private center: Point = { x: 0, y: 0 };
@@ -1551,11 +1929,16 @@ export class Viewer implements OnInit {
   /** Gösterge rengi; silinenler çizimdeki gibi kesik görünür. */
   protected diffSwatch(kind: ChangeKind): string {
     const color = this.diffColor[kind];
-    return kind === 'deleted' ? `repeating-linear-gradient(90deg, ${color} 0 4px, transparent 4px 6px)` : color;
+    return kind === 'deleted'
+      ? `repeating-linear-gradient(90deg, ${color} 0 4px, transparent 4px 6px)`
+      : color;
   }
   private readonly boxCache = new WeakMap<DxfEntity[], Float64Array>();
   // Parçalı yükleme: dosya başına en son yüklenen alan ve bekleyen isteğin sıra numarası.
-  private readonly loadedArea = new Map<number, { box: DxfBox; pixel: number; simplified: boolean }>();
+  private readonly loadedArea = new Map<
+    number,
+    { box: DxfBox; pixel: number; simplified: boolean }
+  >();
   private readonly requestSeq = new Map<number, number>();
   private lastView = '';
   private viewTimer?: ReturnType<typeof setTimeout>;
@@ -1563,10 +1946,15 @@ export class Viewer implements OnInit {
   constructor() {
     // Yakalama tercihi tarayıcıda saklanır.
     try {
-      const saved = JSON.parse(localStorage.getItem(SNAP_STORAGE_KEY) ?? 'null') as { on: boolean; kinds: SnapKind[] } | null;
+      const saved = JSON.parse(localStorage.getItem(SNAP_STORAGE_KEY) ?? 'null') as {
+        on: boolean;
+        kinds: SnapKind[];
+      } | null;
       if (saved) {
         this.snapOn.set(saved.on);
-        this.snapKinds.set(new Set(saved.kinds.filter((k) => SNAP_KINDS.some((s) => s.kind === k))));
+        this.snapKinds.set(
+          new Set(saved.kinds.filter((k) => SNAP_KINDS.some((s) => s.kind === k))),
+        );
       }
     } catch {
       /* bozuk kayıt: varsayılanlar */
@@ -1595,7 +1983,9 @@ export class Viewer implements OnInit {
       this.file.set(d);
       const key = sheetKey(d.fileName);
       this.versions.set(
-        files.filter((x) => x.discipline === d.discipline && sheetKey(x.fileName) === key).sort((a, b) => b.version - a.version),
+        files
+          .filter((x) => x.discipline === d.discipline && sheetKey(x.fileName) === key)
+          .sort((a, b) => b.version - a.version),
       );
       // Bu sürümün notları ve aynı paftanın önceki sürümlerine bırakılmış notlar (koordinatlar sürümler arasında ortaktır).
       this.allMarkups.set(markers);
@@ -1681,13 +2071,15 @@ export class Viewer implements OnInit {
   /** Notun görünümü; eski kayıtlarda notun bırakıldığı dosyanın türünden çıkarılır. */
   protected markupSpace(i: Markup): View {
     if (i.space) return i.space;
-    const name = this.versions().find((x) => x.id === i.fileId)?.fileName ?? this.file()?.fileName ?? '';
+    const name =
+      this.versions().find((x) => x.id === i.fileId)?.fileName ?? this.file()?.fileName ?? '';
     return name.toLowerCase().endsWith('.pdf') ? 'pdf' : 'dxf';
   }
 
   /** Sürüm geçmişinden seçilen sürümü önizler (EPYS-0017 alternatif akış); görüntüleyici o dosyayla yeniden kurulur. */
   protected openVersion(fileId: number) {
-    if (fileId !== this.file()?.id) void this.router.navigate(['/projects', this.id(), 'view', fileId]);
+    if (fileId !== this.file()?.id)
+      void this.router.navigate(['/projects', this.id(), 'view', fileId]);
   }
 
   /** Paftanın güncel sürümü (arşiv sürümü açıkken bağlantı verilir). */
@@ -1700,8 +2092,10 @@ export class Viewer implements OnInit {
     const current = this.file();
     if (!current) return undefined;
     const others = this.comparableVersions().filter((s) => s.id !== current.id);
-    return others.filter((s) => s.version < current.version).sort((a, b) => b.version - a.version)[0] ??
-      others.sort((a, b) => a.version - b.version)[0];
+    return (
+      others.filter((s) => s.version < current.version).sort((a, b) => b.version - a.version)[0] ??
+      others.sort((a, b) => a.version - b.version)[0]
+    );
   }
 
   // ---------------- Tuval ----------------
@@ -1757,7 +2151,8 @@ export class Viewer implements OnInit {
     const current = this.space();
     if (index === current) return;
     // Yüklenmekte olan düzenin henüz kendi görünümü yoktur.
-    if (current === null || this.layout()) this.spaceViews.set(current ?? -1, { center: { ...this.center }, scale: this.scale });
+    if (current === null || this.layout())
+      this.spaceViews.set(current ?? -1, { center: { ...this.center }, scale: this.scale });
     this.measurement.set(null);
     this.areaPoints.set([]);
     this.areaClosed.set(false);
@@ -1810,7 +2205,8 @@ export class Viewer implements OnInit {
   private viewportAt(p: Point): DxfViewport | null {
     const l = this.inLayout() ? this.layout() : null;
     if (!l) return null;
-    for (let i = l.viewports.length - 1; i >= 0; i--) if (insideViewport(l.viewports[i], p.x, p.y)) return l.viewports[i];
+    for (let i = l.viewports.length - 1; i >= 0; i--)
+      if (insideViewport(l.viewports[i], p.x, p.y)) return l.viewports[i];
     return null;
   }
 
@@ -1829,7 +2225,9 @@ export class Viewer implements OnInit {
     if (!this.inLayout()) return this.lengthText(n);
     const vp = this.commonViewport([a, b]);
     if (!vp) return this.paperLengthText(n);
-    return short ? this.lengthText(n / vp.scale) : `${this.lengthText(n / vp.scale)} (kağıtta ${this.paperLengthText(n)})`;
+    return short
+      ? this.lengthText(n / vp.scale)
+      : `${this.lengthText(n / vp.scale)} (kağıtta ${this.paperLengthText(n)})`;
   }
 
   /** Alan ölçümünün alanı: düzende kağıtta, köşeler aynı penceredeyse modeldeki karşılığıyla. */
@@ -1879,11 +2277,17 @@ export class Viewer implements OnInit {
   }
 
   private toScreen(p: Point): Point {
-    return { x: (p.x - this.center.x) * this.scale + this.width / 2, y: this.height / 2 - (p.y - this.center.y) * this.scale };
+    return {
+      x: (p.x - this.center.x) * this.scale + this.width / 2,
+      y: this.height / 2 - (p.y - this.center.y) * this.scale,
+    };
   }
 
   private toWorld(sx: number, sy: number): Point {
-    return { x: this.center.x + (sx - this.width / 2) / this.scale, y: this.center.y - (sy - this.height / 2) / this.scale };
+    return {
+      x: this.center.x + (sx - this.width / 2) / this.scale,
+      y: this.center.y - (sy - this.height / 2) / this.scale,
+    };
   }
 
   protected draw() {
@@ -1915,7 +2319,10 @@ export class Viewer implements OnInit {
     // ACI ya da gerçek renk; öteki değerler (katmana göre, model alanında kalan bloğa göre) katmanın rengini alır.
     const dark = this.dark;
     const colorOf = (c: number | null | undefined, layer: string) =>
-      screenColor(c && (c >= TRUE_COLOR || (c > 0 && c < 256)) ? c : (layerColors.get(layer) ?? 7), dark) ?? fallback;
+      screenColor(
+        c && (c >= TRUE_COLOR || (c > 0 && c < 256)) ? c : (layerColors.get(layer) ?? 7),
+        dark,
+      ) ?? fallback;
     // Çizgi kalınlığı: nesnenin, yoksa katmanının; eksi değerler (varsayılan, bloğa göre) çizimin varsayılanı.
     const weights = this.lineweights();
     const lineWidth = this.lineweightsShown()
@@ -1934,14 +2341,27 @@ export class Viewer implements OnInit {
       // Kağıt alanı düzeni: kâğıt, kağıttaki nesneler ve aralarında görünüm pencereleri. İşaretleme, karşılaştırma ve
       // disiplinler model alanına özgüdür.
       const layout = this.layout();
-      if (layout) this.drawLayout(ctx, layout, view, hidden, (v) => colorOf(v.color, v.layer), lineWidth, opacity, (c, v) => colorOf(c, v.layer));
+      if (layout)
+        this.drawLayout(
+          ctx,
+          layout,
+          view,
+          hidden,
+          (v) => colorOf(v.color, v.layer),
+          lineWidth,
+          opacity,
+          (c, v) => colorOf(c, v.layer),
+        );
     } else this.drawModel(ctx, data, view, hidden, colorOf, lineWidth, opacity);
 
     // Bilgi aracıyla seçilen nesne parlak renkte, kalın ve hafif hâleli çizilir; dolgular yarı saydam. Düzende
     // pencereden seçilen model nesnesi penceresinin içinde vurgulanır.
     const picked = this.picked();
     const selected = this.pickedEntities();
-    if (selected.length && !(this.inLayout() && picked && picked !== 'none' && picked.space === 'model'))
+    if (
+      selected.length &&
+      !(this.inLayout() && picked && picked !== 'none' && picked.space === 'model')
+    )
       this.drawHighlight(ctx, selected, this.pickColor, view);
 
     this.drawArea(ctx);
@@ -1964,7 +2384,9 @@ export class Viewer implements OnInit {
       ctx.font = '600 12px system-ui, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
-      const text = this.inLayout() ? this.distanceText(o.a, end, true) : `${Math.hypot(end.x - o.a.x, end.y - o.a.y).toFixed(2)} ${this.unitName()}`;
+      const text = this.inLayout()
+        ? this.distanceText(o.a, end, true)
+        : `${Math.hypot(end.x - o.a.x, end.y - o.a.y).toFixed(2)} ${this.unitName()}`;
       const mx = (a.x + b.x) / 2 + 8;
       const my = (a.y + b.y) / 2 - 6;
       ctx.fillStyle = this.dark ? 'rgba(11,18,32,.85)' : 'rgba(255,255,255,.9)';
@@ -2008,7 +2430,14 @@ export class Viewer implements OnInit {
     for (const o of this.overlays()) {
       if (!o.visible || !o.data) continue;
       ctx.globalAlpha = o.opacity;
-      this.drawBatched(ctx, o.data.entities, this.noLayers, view, () => o.color, () => 1);
+      this.drawBatched(
+        ctx,
+        o.data.entities,
+        this.noLayers,
+        view,
+        () => o.color,
+        () => 1,
+      );
     }
     ctx.globalAlpha = 1;
     if (diff) this.drawDiff(ctx, diff, hidden, view);
@@ -2027,7 +2456,18 @@ export class Viewer implements OnInit {
       const color = i.isResolved ? '#64748b' : (i.color ?? MARKUP_COLORS[0]);
       ctx.globalAlpha = this.markupVersion(i) !== null ? 0.55 : 1;
       if (i.kind === 'highlight') this.drawHighlight(ctx, g.entities ?? [], color, view);
-      else drawMarkupShape(ctx, i.kind, g, toScreen, this.scale, color, this.background, (n) => this.lengthText(n), i.text);
+      else
+        drawMarkupShape(
+          ctx,
+          i.kind,
+          g,
+          toScreen,
+          this.scale,
+          color,
+          this.background,
+          (n) => this.lengthText(n),
+          i.text,
+        );
     }
     ctx.globalAlpha = 1;
     this.drawDraft(ctx, view, toScreen);
@@ -2081,9 +2521,31 @@ export class Viewer implements OnInit {
     const picked = this.picked();
     const through = picked && picked !== 'none' && picked.space === 'model' ? picked : null;
     this.layoutParts().forEach((entities, i) => {
-      this.drawBatched(ctx, entities, hidden, view, color, lineWidth, this.background, spanColor, opacity);
+      this.drawBatched(
+        ctx,
+        entities,
+        hidden,
+        view,
+        color,
+        lineWidth,
+        this.background,
+        spanColor,
+        opacity,
+      );
       const vp = l.viewports[i];
-      if (vp) this.drawViewport(ctx, l, vp, view, hidden, color, lineWidth, opacity, spanColor, through?.viewport === i ? [through.entity] : null);
+      if (vp)
+        this.drawViewport(
+          ctx,
+          l,
+          vp,
+          view,
+          hidden,
+          color,
+          lineWidth,
+          opacity,
+          spanColor,
+          through?.viewport === i ? [through.entity] : null,
+        );
     });
   }
 
@@ -2125,12 +2587,25 @@ export class Viewer implements OnInit {
       ctx.translate(-c.x, -c.y);
     }
     const o = this.scale * vp.scale;
-    this.center = { x: vp.viewCenter[0] - (c.x - this.width / 2) / o, y: vp.viewCenter[1] + (c.y - this.height / 2) / o };
+    this.center = {
+      x: vp.viewCenter[0] - (c.x - this.width / 2) / o,
+      y: vp.viewCenter[1] + (c.y - this.height / 2) / o,
+    };
     this.scale = o;
     this.linetypeFactor = l.paperLinetypes === false ? 1 : 1 / vp.scale;
     try {
       const frozen = vp.frozenLayers?.length ? new Set([...hidden, ...vp.frozenLayers]) : hidden;
-      this.drawBatched(ctx, data.entities, frozen, box, color, lineWidth, this.background, spanColor, opacity);
+      this.drawBatched(
+        ctx,
+        data.entities,
+        frozen,
+        box,
+        color,
+        lineWidth,
+        this.background,
+        spanColor,
+        opacity,
+      );
       if (highlight) this.drawHighlight(ctx, highlight, this.pickColor, box);
     } finally {
       this.center = saved.center;
@@ -2148,7 +2623,12 @@ export class Viewer implements OnInit {
     const minY = Math.max(view.minY, Math.min(...outline.map((p) => p[1])));
     const maxY = Math.min(view.maxY, Math.max(...outline.map((p) => p[1])));
     if (minX >= maxX || minY >= maxY) return null;
-    const corners = [paperToModel(vp, minX, minY), paperToModel(vp, maxX, minY), paperToModel(vp, maxX, maxY), paperToModel(vp, minX, maxY)];
+    const corners = [
+      paperToModel(vp, minX, minY),
+      paperToModel(vp, maxX, minY),
+      paperToModel(vp, maxX, maxY),
+      paperToModel(vp, minX, maxY),
+    ];
     return {
       minX: Math.min(...corners.map((p) => p.x)),
       minY: Math.min(...corners.map((p) => p.y)),
@@ -2215,7 +2695,11 @@ export class Viewer implements OnInit {
   private snapActive() {
     if (!this.snapOn() || this.mode() !== 'dxf' || !this.dxf()) return false;
     const tool = this.tool();
-    return tool === 'measure' || tool === 'area' || (tool === 'markup' && SNAPPING_MARKUPS.includes(this.markupKind()));
+    return (
+      tool === 'measure' ||
+      tool === 'area' ||
+      (tool === 'markup' && SNAPPING_MARKUPS.includes(this.markupKind()))
+    );
   }
 
   /** Ekran noktasının çevresindeki yakalama noktası: açık projede (kapalı katmanlar hariç) ve görünür disiplinlerde. */
@@ -2238,7 +2722,9 @@ export class Viewer implements OnInit {
       const vp = this.viewportAt(world);
       if (!vp) return null;
       const m = paperToModel(vp, world.x, world.y);
-      const frozen = vp.frozenLayers?.length ? new Set([...this.hiddenLayers(), ...vp.frozenLayers]) : this.hiddenLayers();
+      const frozen = vp.frozenLayers?.length
+        ? new Set([...this.hiddenLayers(), ...vp.frozenLayers])
+        : this.hiddenLayers();
       sources.length = 0;
       add(this.dxf()!.entities, frozen);
       const s = findSnap(sources, m.x, m.y, SNAP_PX / (this.scale * vp.scale), this.snapKinds());
@@ -2246,7 +2732,8 @@ export class Viewer implements OnInit {
       const p = modelToPaper(vp, s.x, s.y);
       return insideViewport(vp, p.x, p.y) ? { ...s, x: p.x, y: p.y } : null;
     }
-    if (!this.overlays().length || this.mainStyle().visible) add(this.dxf()!.entities, this.hiddenLayers());
+    if (!this.overlays().length || this.mainStyle().visible)
+      add(this.dxf()!.entities, this.hiddenLayers());
     for (const o of this.overlays()) if (o.visible && o.data) add(o.data.entities);
     return findSnap(sources, world.x, world.y, SNAP_PX / this.scale, this.snapKinds());
   }
@@ -2274,26 +2761,46 @@ export class Viewer implements OnInit {
 
   private saveSnap() {
     try {
-      localStorage.setItem(SNAP_STORAGE_KEY, JSON.stringify({ on: this.snapOn(), kinds: [...this.snapKinds()] }));
+      localStorage.setItem(
+        SNAP_STORAGE_KEY,
+        JSON.stringify({ on: this.snapOn(), kinds: [...this.snapKinds()] }),
+      );
     } catch {
       /* gizli pencere ya da dolu depo: tercih bu oturumla sınırlı kalır */
     }
   }
 
   /** Nesneyi parlak renkte, kalın ve hafif hâleli çizer (bilgi aracı ve nesne vurgulama işaretlemesi); dolgular yarı saydam. */
-  private drawHighlight(ctx: CanvasRenderingContext2D, entities: DxfEntity[], color: string, view: DxfBox) {
+  private drawHighlight(
+    ctx: CanvasRenderingContext2D,
+    entities: DxfEntity[],
+    color: string,
+    view: DxfBox,
+  ) {
     if (!entities.length) return;
     ctx.save();
     ctx.shadowColor = color;
     ctx.shadowBlur = 8;
-    this.drawBatched(ctx, entities, new Set(), view, () => color, () => 3, undefined, undefined, (v) =>
-      v.type === 'HATCH' || v.type === 'SOLID' ? 0.45 : 1,
+    this.drawBatched(
+      ctx,
+      entities,
+      new Set(),
+      view,
+      () => color,
+      () => 3,
+      undefined,
+      undefined,
+      (v) => (v.type === 'HATCH' || v.type === 'SOLID' ? 0.45 : 1),
     );
     ctx.restore();
   }
 
   /** Çizilmekte olan işaretleme; tamamlanmamışsa imleç son nokta sayılır. */
-  private drawDraft(ctx: CanvasRenderingContext2D, view: DxfBox, toScreen: (x: number, y: number) => [number, number]) {
+  private drawDraft(
+    ctx: CanvasRenderingContext2D,
+    view: DxfBox,
+    toScreen: (x: number, y: number) => [number, number],
+  ) {
     const d = this.draft();
     if (!d) return;
     const color = this.markupColor();
@@ -2311,7 +2818,9 @@ export class Viewer implements OnInit {
     if (!d.done && cursor && d.kind !== 'freehand') points.push([cursor.x, cursor.y]);
     if (points.length < 2) return;
     ctx.setLineDash(d.done ? [] : [6, 4]);
-    drawMarkupShape(ctx, d.kind, { points }, toScreen, this.scale, color, this.background, (n) => this.lengthText(n));
+    drawMarkupShape(ctx, d.kind, { points }, toScreen, this.scale, color, this.background, (n) =>
+      this.lengthText(n),
+    );
     ctx.setLineDash([]);
   }
 
@@ -2343,7 +2852,11 @@ export class Viewer implements OnInit {
     ctx.stroke();
     ctx.setLineDash([]);
     // Köşeler; kapatılabilecek durumda ilk köşe büyük çizilir.
-    const canClose = !closed && points.length > 3 && Math.hypot(points[0].x - points.at(-1)!.x, points[0].y - points.at(-1)!.y) <= CLOSE_DISTANCE_PX;
+    const canClose =
+      !closed &&
+      points.length > 3 &&
+      Math.hypot(points[0].x - points.at(-1)!.x, points[0].y - points.at(-1)!.y) <=
+        CLOSE_DISTANCE_PX;
     ctx.fillStyle = purple;
     this.areaPoints().forEach((_, i) => {
       const r = i === 0 && canClose ? 6 : 3;
@@ -2370,11 +2883,27 @@ export class Viewer implements OnInit {
    * çizilen nesnede kırmızı kesikler yeşilin üstünde görünür. Okunamayacak kadar küçük yazıların yeri boyanır
    * (silinenlerinki kesik çerçeve): proje adı gibi değişiklikler uzaktan da fark edilir.
    */
-  private drawDiff(ctx: CanvasRenderingContext2D, f: DxfComparison, hidden: Set<string>, view: DxfBox) {
+  private drawDiff(
+    ctx: CanvasRenderingContext2D,
+    f: DxfComparison,
+    hidden: Set<string>,
+    view: DxfBox,
+  ) {
     const shown = this.diffShown();
     const c = this.diffColor;
     const draw = (list: DxfEntity[], color: string, width: number, options: BatchOptions) =>
-      this.drawBatched(ctx, list, hidden, view, () => color, () => width, undefined, undefined, undefined, options);
+      this.drawBatched(
+        ctx,
+        list,
+        hidden,
+        view,
+        () => color,
+        () => width,
+        undefined,
+        undefined,
+        undefined,
+        options,
+      );
     if (shown.deleted) draw(f.deleted, c.deleted, 2.2, { part: 'fills' });
     if (shown.changed) {
       ctx.globalAlpha = 0.4;
@@ -2383,7 +2912,8 @@ export class Viewer implements OnInit {
       draw(f.changed, c.changed, 1.2, { smallText: true });
     }
     if (shown.added) draw(f.added, c.added, 2.2, { smallText: true });
-    if (shown.deleted) draw(f.deleted, c.deleted, 1.6, { part: 'lines', dash: '6,4', smallText: true });
+    if (shown.deleted)
+      draw(f.deleted, c.deleted, 1.6, { part: 'lines', dash: '6,4', smallText: true });
 
     // Seçili değişiklik alanı kesikli çerçeveyle gösterilir.
     const area = f.areas[this.areaIndex()];
@@ -2429,7 +2959,11 @@ export class Viewer implements OnInit {
   ) {
     let k = this.boxCache.get(entities);
     if (!k) this.boxCache.set(entities, (k = boxes(entities)));
-    const o = this.scale, mx = this.center.x, my = this.center.y, w2 = this.width / 2, h2 = this.height / 2;
+    const o = this.scale,
+      mx = this.center.x,
+      my = this.center.y,
+      w2 = this.width / 2,
+      h2 = this.height / 2;
     const halfPixel = 0.5 / o;
     // Çizim sırası: nesneler sıralı katmanlara yerleşir, her katman toplu çizilir (bkz. DrawOrder). Dolguların
     // anahtarları (renk, opaklık, dolgu kuralı) sayıya çevrilir: aynı anahtarlı dolgular aynı katmanda birleşebilir.
@@ -2442,8 +2976,23 @@ export class Viewer implements OnInit {
         id = fillIds.get(fill) ?? fillIds.size;
         fillIds.set(fill, id);
       }
-      const level = order.place((k[j] - mx) * o + w2, h2 - (k[j + 3] - my) * o, (k[j + 2] - mx) * o + w2, h2 - (k[j + 1] - my) * o, kind, id);
-      while (groups.length <= level) groups.push({ fills: new Map(), gradients: [], paths: new Map(), onTop: [], patterns: [], labels: [] });
+      const level = order.place(
+        (k[j] - mx) * o + w2,
+        h2 - (k[j + 3] - my) * o,
+        (k[j + 2] - mx) * o + w2,
+        h2 - (k[j + 1] - my) * o,
+        kind,
+        id,
+      );
+      while (groups.length <= level)
+        groups.push({
+          fills: new Map(),
+          gradients: [],
+          paths: new Map(),
+          onTop: [],
+          patterns: [],
+          labels: [],
+        });
       return groups[level];
     };
     const pathOf = (paths: Map<string, Path2D>, key: string) => {
@@ -2462,20 +3011,36 @@ export class Viewer implements OnInit {
       const p = name ? lt.patterns.get(name.toLowerCase()) : undefined;
       if (!name || !p) return null;
       const scale = (v.linetypeScale ?? 1) * lt.scale * this.linetypeFactor;
-      const extent = Math.max(k[j + 2] - k[j], k[j + 3] - k[j + 1]) * (v.type === 'CIRCLE' ? Math.PI : 1);
+      const extent =
+        Math.max(k[j + 2] - k[j], k[j + 3] - k[j + 1]) * (v.type === 'CIRCLE' ? Math.PI : 1);
       if (p.length * scale * o < MIN_PATTERN_PX || extent < p.length * scale) return null;
       const id = `${name}|${scale}`;
       let style = dashes.get(id);
       if (!style) {
         const shapes = lt.shapes.get(name.toLowerCase());
-        const dash = dashArray(p.pattern, scale * o).map((x) => x.toFixed(2)).join(',');
-        dashes.set(id, (style = { dash, complex: shapes?.length ? complexPattern(p.pattern, shapes, scale * o) : null }));
+        const dash = dashArray(p.pattern, scale * o)
+          .map((x) => x.toFixed(2))
+          .join(',');
+        dashes.set(
+          id,
+          (style = {
+            dash,
+            complex: shapes?.length ? complexPattern(p.pattern, shapes, scale * o) : null,
+          }),
+        );
       }
       return style;
     };
     let shapeCount = 0;
     // Şekiller çizginin renginde ve kalınlığında, kesiksiz çizilir; yazılar katmanın yazılarıyla.
-    const addShapes = (v: DxfEntity, c: ComplexPattern, group: DrawGroup, alpha: number, sx: number, sy: number) => {
+    const addShapes = (
+      v: DxfEntity,
+      c: ComplexPattern,
+      group: DrawGroup,
+      alpha: number,
+      sx: number,
+      sy: number,
+    ) => {
       if (shapeCount >= MAX_LINETYPE_SHAPES) return;
       const rect = [-c.margin, -c.margin, this.width + c.margin, this.height + c.margin];
       const fill = color(v);
@@ -2484,16 +3049,29 @@ export class Viewer implements OnInit {
       const emit = (s: DxfLinetypeShape, [x, y, ux, uy]: PathPoint) => {
         if (++shapeCount > MAX_LINETYPE_SHAPES) return false;
         // Y kaydırması çizginin soluna: ekranda yön (ux, uy) iken sol (uy, -ux).
-        const ox = x + uy * (s.y ?? 0) * f, oy = y - ux * (s.y ?? 0) * f;
+        const ox = x + uy * (s.y ?? 0) * f,
+          oy = y - ux * (s.y ?? 0) * f;
         const angle = (s.absolute ? 0 : Math.atan2(-uy, ux)) + ((s.rotation ?? 0) * Math.PI) / 180;
-        const cos = Math.cos(angle) * f, sin = Math.sin(angle) * f;
+        const cos = Math.cos(angle) * f,
+          sin = Math.sin(angle) * f;
         for (const st of s.strokes ?? []) {
           path.moveTo(ox + st[0] * cos - st[1] * sin, oy - st[0] * sin - st[1] * cos);
-          for (let t = 2; t + 1 < st.length; t += 2) path.lineTo(ox + st[t] * cos - st[t + 1] * sin, oy - st[t] * sin - st[t + 1] * cos);
+          for (let t = 2; t + 1 < st.length; t += 2)
+            path.lineTo(ox + st[t] * cos - st[t + 1] * sin, oy - st[t] * sin - st[t + 1] * cos);
         }
         const px = (s.height ?? 0) * f;
         if (s.text && px >= 4)
-          group.labels.push({ text: s.text, x: ox, y: oy, angle, px, widthFactor: s.widthFactor ?? 1, font: s.font, color: fill, alpha });
+          group.labels.push({
+            text: s.text,
+            x: ox,
+            y: oy,
+            angle,
+            px,
+            widthFactor: s.widthFactor ?? 1,
+            font: s.font,
+            color: fill,
+            alpha,
+          });
         return true;
       };
       const n = v.points;
@@ -2512,7 +3090,8 @@ export class Viewer implements OnInit {
     };
 
     const flush = () => {
-      for (const group of groups) this.drawGroup(ctx, entities, group, color, opacity, spanColor, options);
+      for (const group of groups)
+        this.drawGroup(ctx, entities, group, color, opacity, spanColor, options);
       groups.length = 0;
       order.reset();
     };
@@ -2530,8 +3109,16 @@ export class Viewer implements OnInit {
     for (let i = 0; i < entities.length; i++) {
       const v = entities[i];
       const j = i * 4;
-      if (k[j] > g.maxX || k[j + 2] < g.minX || k[j + 1] > g.maxY || k[j + 3] < g.minY || hidden.has(v.layer)) continue;
-      if (options.part && (v.type === 'HATCH' || v.type === 'SOLID') !== (options.part === 'fills')) continue;
+      if (
+        k[j] > g.maxX ||
+        k[j + 2] < g.minX ||
+        k[j + 1] > g.maxY ||
+        k[j + 3] < g.minY ||
+        hidden.has(v.layer)
+      )
+        continue;
+      if (options.part && (v.type === 'HATCH' || v.type === 'SOLID') !== (options.part === 'fills'))
+        continue;
       const n = v.points;
       if (!n.length) continue;
       if (v.type === 'WIPEOUT' && mask) {
@@ -2539,7 +3126,8 @@ export class Viewer implements OnInit {
         flush();
         masks ??= new Path2D();
         masks.moveTo((n[0][0] - mx) * o + w2, h2 - (n[0][1] - my) * o);
-        for (let t = 1; t < n.length; t++) masks.lineTo((n[t][0] - mx) * o + w2, h2 - (n[t][1] - my) * o);
+        for (let t = 1; t < n.length; t++)
+          masks.lineTo((n[t][0] - mx) * o + w2, h2 - (n[t][1] - my) * o);
         masks.closePath();
         continue;
       }
@@ -2549,14 +3137,20 @@ export class Viewer implements OnInit {
         continue;
       }
       if (k[j + 2] - k[j] < halfPixel && k[j + 3] - k[j + 1] < halfPixel) continue;
-      const sx = (n[0][0] - mx) * o + w2, sy = h2 - (n[0][1] - my) * o;
+      const sx = (n[0][0] - mx) * o + w2,
+        sy = h2 - (n[0][1] - my) * o;
       // Saydam nesneler aynı opaklıktakilerle birlikte çizilir (anahtarın son öğesi).
       const alpha = opacity(v);
 
       if (v.type === 'HATCH' && v.pattern !== 'SOLID' && v.patternLines?.length) {
         // Desenli tarama çizgileriyle çizilir; desen ekranda çok sıksa (ya da çok fazla çizgi gerekiyorsa) aşağıda
         // yarı saydam doldurulur. AutoCAD'de de uzaktan sık taramalar dolu görünür.
-        const box = [Math.max(k[j], g.minX), Math.max(k[j + 1], g.minY), Math.min(k[j + 2], g.maxX), Math.min(k[j + 3], g.maxY)];
+        const box = [
+          Math.max(k[j], g.minX),
+          Math.max(k[j + 1], g.minY),
+          Math.min(k[j + 2], g.maxX),
+          Math.min(k[j + 3], g.maxY),
+        ];
         let count = 0;
         for (const line of v.patternLines) {
           if (Math.abs(patternAxes(line).spacing) * o < MIN_HATCH_SPACING_PX) {
@@ -2574,7 +3168,10 @@ export class Viewer implements OnInit {
       // Degrade her taramada ayrı çerçevededir: başka dolguyla birleşmez (kendine özgü anahtar). Ekranda birkaç
       // pikselden küçük degrade, iki renginin ortasında düz dolgu olarak öteki dolgularla birlikte çizilir.
       const gradient = v.type === 'HATCH' && v.gradient && spanColor ? v.gradient : null;
-      const small = gradient && (k[j + 2] - k[j]) * o < MIN_GRADIENT_PX && (k[j + 3] - k[j + 1]) * o < MIN_GRADIENT_PX;
+      const small =
+        gradient &&
+        (k[j + 2] - k[j]) * o < MIN_GRADIENT_PX &&
+        (k[j + 3] - k[j + 1]) * o < MIN_GRADIENT_PX;
       if (gradient && !small) {
         place(j, ORDER_AREA, `#${i}`).gradients.push(i);
         continue;
@@ -2582,14 +3179,17 @@ export class Viewer implements OnInit {
       if (v.type === 'HATCH' || v.type === 'SOLID') {
         // Tam dolgu opak; çizgileriyle çizilemeyen desenli tarama yarı saydam. Halkalar çift-tek kuralıyla
         // doldurulduğu için iç halkalar (adalar) boş kalır.
-        const fill = gradient ? mixColors(...gradientColors(gradient, (c) => spanColor!(c, v)), 0.5) : color(v);
+        const fill = gradient
+          ? mixColors(...gradientColors(gradient, (c) => spanColor!(c, v)), 0.5)
+          : color(v);
         const key = `${fill}|${(v.pattern === 'SOLID' ? 1 : 0.25) * alpha}`;
         const path = pathOf(place(j, ORDER_AREA, key).fills, key);
         const rings = v.rings?.length ? v.rings : [0];
         rings.forEach((start, h) => {
           const end = rings[h + 1] ?? n.length;
           path.moveTo((n[start][0] - mx) * o + w2, h2 - (n[start][1] - my) * o);
-          for (let t = start + 1; t < end; t++) path.lineTo((n[t][0] - mx) * o + w2, h2 - (n[t][1] - my) * o);
+          for (let t = start + 1; t < end; t++)
+            path.lineTo((n[t][0] - mx) * o + w2, h2 - (n[t][1] - my) * o);
           path.closePath();
         });
         continue;
@@ -2602,14 +3202,23 @@ export class Viewer implements OnInit {
         const group = place(j, ORDER_AREA, fillKey);
         const band = pathOf(group.fills, fillKey);
         const thin = pathOf(group.paths, `${color(v)}|${lineWidth(v)}|||${alpha}`);
-        addBands(band, thin, n.map(([x, y]) => [(x - mx) * o + w2, h2 - (y - my) * o]), widths, o);
+        addBands(
+          band,
+          thin,
+          n.map(([x, y]) => [(x - mx) * o + w2, h2 - (y - my) * o]),
+          widths,
+          o,
+        );
         continue;
       }
       // Sabit genişlikli çoklu çizgi, genişliği (çizimle ölçeklenir) kalınlığında ve AutoCAD'deki gibi sivri köşeli çizilir.
       const wide = widths?.length === 1 ? Math.round(widths[0] * o * 100) / 100 : 0;
       const style = options.dash ? null : linetypeOf(v, j);
       const dash = options.dash ?? style?.dash ?? '';
-      const key = wide > lineWidth(v) ? `${color(v)}|${wide}|${dash}|miter|${alpha}` : `${color(v)}|${lineWidth(v)}|${dash}||${alpha}`;
+      const key =
+        wide > lineWidth(v)
+          ? `${color(v)}|${wide}|${dash}|miter|${alpha}`
+          : `${color(v)}|${lineWidth(v)}|${dash}||${alpha}`;
       const lineGroup = place(j, ORDER_LINE);
       const path = pathOf(lineGroup.paths, key);
       if (style?.complex) addShapes(v, style.complex, lineGroup, alpha, sx, sy);
@@ -2623,7 +3232,8 @@ export class Viewer implements OnInit {
         case 'WIPEOUT':
           if (n.length < 2) break;
           path.moveTo(sx, sy);
-          for (let t = 1; t < n.length; t++) path.lineTo((n[t][0] - mx) * o + w2, h2 - (n[t][1] - my) * o);
+          for (let t = 1; t < n.length; t++)
+            path.lineTo((n[t][0] - mx) * o + w2, h2 - (n[t][1] - my) * o);
           // Kapatılan yol başlangıç köşesinde de birleşir (kalın çizgide çentik kalmaz).
           if (v.isClosed) path.closePath();
           break;
@@ -2654,7 +3264,11 @@ export class Viewer implements OnInit {
     spanColor?: (color: number, v: DxfEntity) => string,
     options: BatchOptions = {},
   ) {
-    const o = this.scale, mx = this.center.x, my = this.center.y, w2 = this.width / 2, h2 = this.height / 2;
+    const o = this.scale,
+      mx = this.center.x,
+      my = this.center.y,
+      w2 = this.width / 2,
+      h2 = this.height / 2;
     const baseAlpha = ctx.globalAlpha;
     // Taramalar çift-tek kuralıyla (adalar boş kalır), geniş çoklu çizgi bantları birleşerek doldurulur.
     for (const [key, path] of fills) {
@@ -2665,7 +3279,8 @@ export class Viewer implements OnInit {
     }
     // Degradeler; tek renkle çizilen katmanda (disiplin, karşılaştırma) varlığın renginde düz dolgu.
     for (const i of gradients) {
-      const v = entities[i], g = v.gradient!;
+      const v = entities[i],
+        g = v.gradient!;
       ctx.globalAlpha = baseAlpha * opacity(v);
       if (!spanColor) {
         ctx.fillStyle = color(v);
@@ -2708,7 +3323,8 @@ export class Viewer implements OnInit {
     }
     for (const i of onTop) {
       const v = entities[i];
-      const sx = (v.points[0][0] - mx) * o + w2, sy = h2 - (v.points[0][1] - my) * o;
+      const sx = (v.points[0][0] - mx) * o + w2,
+        sy = h2 - (v.points[0][1] - my) * o;
       ctx.globalAlpha = baseAlpha * opacity(v);
       if (v.type === 'POINT') {
         ctx.fillStyle = color(v);
@@ -2743,7 +3359,14 @@ export class Viewer implements OnInit {
         for (const line of layout.lines) {
           const y = top + line.y * k;
           for (const r of line.runs)
-            drawRun(ctx, r, r.x * k, y - r.rise * k, k, r.span.color != null && spanColor ? spanColor(r.span.color, v) : fill);
+            drawRun(
+              ctx,
+              r,
+              r.x * k,
+              y - r.rise * k,
+              k,
+              r.span.color != null && spanColor ? spanColor(r.span.color, v) : fill,
+            );
         }
       } else {
         ctx.fillStyle = fill;
@@ -2756,7 +3379,9 @@ export class Viewer implements OnInit {
         if (shxFace(v.font)) {
           // SHX çizgileri tuvalin hizasını bilmez: satır, genişliğinin hizaya düşen payı kadar sola kayar.
           const share = a ? ((a - 1) % 3) / 2 : 0;
-          lines.forEach((line, i) => writeText(ctx, line, -textWidth(line, v) * capPx * share, lineY(i), capPx, v));
+          lines.forEach((line, i) =>
+            writeText(ctx, line, -textWidth(line, v) * capPx * share, lineY(i), capPx, v),
+          );
         } else {
           ctx.font = fontAt(textFont(v), capPx);
           ctx.textAlign = a ? (['left', 'center', 'right'] as const)[(a - 1) % 3] : 'left';
@@ -2793,15 +3418,29 @@ export class Viewer implements OnInit {
       for (const vp of l.viewports) {
         const b = this.viewportModelBox(vp, g);
         if (!b) continue;
-        box = box ? { minX: Math.min(box.minX, b.minX), minY: Math.min(box.minY, b.minY), maxX: Math.max(box.maxX, b.maxX), maxY: Math.max(box.maxY, b.maxY) } : b;
+        box = box
+          ? {
+              minX: Math.min(box.minX, b.minX),
+              minY: Math.min(box.minY, b.minY),
+              maxX: Math.max(box.maxX, b.maxX),
+              maxY: Math.max(box.maxY, b.maxY),
+            }
+          : b;
         scale = Math.max(scale, vp.scale);
       }
       if (!box) return;
       g = box;
       pixel = 1 / (this.scale * scale);
     }
-    const w = g.maxX - g.minX, h = g.maxY - g.minY;
-    const request = { minX: g.minX - w / 2, minY: g.minY - h / 2, maxX: g.maxX + w / 2, maxY: g.maxY + h / 2, pixel };
+    const w = g.maxX - g.minX,
+      h = g.maxY - g.minY;
+    const request = {
+      minX: g.minX - w / 2,
+      minY: g.minY - h / 2,
+      maxX: g.maxX + w / 2,
+      maxY: g.maxY + h / 2,
+      pixel,
+    };
     const jobs: Promise<void>[] = [];
     if (main?.chunked)
       jobs.push(
@@ -2813,7 +3452,11 @@ export class Viewer implements OnInit {
     if (!this.inLayout())
       for (const o of this.overlays())
         if (o.visible && o.data?.chunked)
-          jobs.push(this.loadArea(o.file.id, g, request, (r) => this.setOverlayEntities(o.file.id, r.entities)));
+          jobs.push(
+            this.loadArea(o.file.id, g, request, (r) =>
+              this.setOverlayEntities(o.file.id, r.entities),
+            ),
+          );
     await Promise.all(jobs);
   }
 
@@ -2821,9 +3464,19 @@ export class Viewer implements OnInit {
    * Bir dosyanın görünür alanını ister. Yüklenen alan görünümü kapsıyorsa ve yakınlaşınca eksik ayrıntı yoksa yeniden
    * istenmez; bu arada aynı dosya için yeni bir istek başladıysa eski yanıt atılır.
    */
-  private async loadArea(fileId: number, g: DxfBox, request: DxfBox & { pixel: number }, apply: (r: DxfViewResponse) => void) {
+  private async loadArea(
+    fileId: number,
+    g: DxfBox,
+    request: DxfBox & { pixel: number },
+    apply: (r: DxfViewResponse) => void,
+  ) {
     const previous = this.loadedArea.get(fileId);
-    if (previous && contains(previous.box, g) && !(previous.simplified && request.pixel < previous.pixel * 0.6)) return;
+    if (
+      previous &&
+      contains(previous.box, g) &&
+      !(previous.simplified && request.pixel < previous.pixel * 0.6)
+    )
+      return;
     const order = (this.requestSeq.get(fileId) ?? 0) + 1;
     this.requestSeq.set(fileId, order);
     this.viewLoading.set(++this.loads > 0);
@@ -2850,8 +3503,13 @@ export class Viewer implements OnInit {
     const own = DISCIPLINE_COLORS[this.dark ? 'dark' : 'light'][f.discipline];
     const existing = this.overlays().find((o) => o.file.id === f.id);
     if (existing) return existing.color;
-    const used = new Set([...this.overlays().map((o) => o.color), ...(f.id === this.file()?.id ? [] : [this.disciplineColor(this.file()!)])]);
-    return own && !used.has(own) ? own : (EXTRA_DISCIPLINE_COLORS.find((c) => !used.has(c)) ?? EXTRA_DISCIPLINE_COLORS[0]);
+    const used = new Set([
+      ...this.overlays().map((o) => o.color),
+      ...(f.id === this.file()?.id ? [] : [this.disciplineColor(this.file()!)]),
+    ]);
+    return own && !used.has(own)
+      ? own
+      : (EXTRA_DISCIPLINE_COLORS.find((c) => !used.has(c)) ?? EXTRA_DISCIPLINE_COLORS[0]);
   }
 
   private updateOverlay(id: number, change: Partial<Overlay>) {
@@ -2862,7 +3520,9 @@ export class Viewer implements OnInit {
   private setOverlayEntities(id: number, entities: DxfEntity[]) {
     const o = this.overlays().find((x) => x.file.id === id);
     if (!o?.data) return;
-    this.updateOverlay(id, { data: { ...o.data, entities: entities.filter((v) => v.type !== 'WIPEOUT') } });
+    this.updateOverlay(id, {
+      data: { ...o.data, entities: entities.filter((v) => v.type !== 'WIPEOUT') },
+    });
   }
 
   /** Disiplini açık projenin üzerine ekler (EPYS-0017): çizimini yükler, koordinat ve birim uyumunu denetler. */
@@ -2870,11 +3530,18 @@ export class Viewer implements OnInit {
     const file = this.allFiles().find((x) => x.id === id);
     if (!file || this.overlays().some((o) => o.file.id === id)) return;
     const color = this.disciplineColor(file);
-    this.overlays.update((l) => [...l, { file, data: null, color, opacity: 0.85, visible: true, loading: true }]);
+    this.overlays.update((l) => [
+      ...l,
+      { file, data: null, color, opacity: 0.85, visible: true, loading: true },
+    ]);
     try {
       const data = await this.api.dxf(id);
       void this.loadFonts(id);
-      this.updateOverlay(id, { data: { ...data, entities: data.entities.filter((v) => v.type !== 'WIPEOUT') }, loading: false, warning: this.alignmentWarning(data) });
+      this.updateOverlay(id, {
+        data: { ...data, entities: data.entities.filter((v) => v.type !== 'WIPEOUT') },
+        loading: false,
+        warning: this.alignmentWarning(data),
+      });
       if (data.chunked) await this.loadView();
       this.draw();
     } catch (e) {
@@ -2885,7 +3552,8 @@ export class Viewer implements OnInit {
   /** Disiplin çizimi açık projeyle aynı koordinat sisteminde mi: sınırlar kesişmeli, birimler aynı olmalı. */
   private alignmentWarning(other: DxfData): string | undefined {
     const main = this.dxf();
-    const a = main?.bounds, b = other.bounds;
+    const a = main?.bounds,
+      b = other.bounds;
     const units: Record<number, string> = { 1: 'inç', 4: 'mm', 5: 'cm', 6: 'm' };
     if (main?.unit != null && other.unit != null && main.unit !== other.unit)
       return `Çizim birimi farklı (${units[other.unit] ?? other.unit}; açık proje ${units[main.unit] ?? main.unit}); çizimler üst üste oturmayabilir.`;
@@ -2898,7 +3566,8 @@ export class Viewer implements OnInit {
     this.overlays.update((l) => l.filter((o) => o.file.id !== id));
     this.loadedArea.delete(id);
     if (this.markupTarget() === id) this.markupTarget.set(null);
-    if (!this.overlays().length) this.mainStyle.set({ visible: true, opacity: 1, ownColors: false });
+    if (!this.overlays().length)
+      this.mainStyle.set({ visible: true, opacity: 1, ownColors: false });
     this.draw();
   }
 
@@ -2926,7 +3595,12 @@ export class Viewer implements OnInit {
   protected readonly markupTargets = computed(() => {
     const d = this.file();
     if (!d) return [];
-    return [d, ...this.overlays().filter((o) => o.visible && o.data).map((o) => o.file)];
+    return [
+      d,
+      ...this.overlays()
+        .filter((o) => o.visible && o.data)
+        .map((o) => o.file),
+    ];
   });
 
   /** İşaretleme başka bir disipline aitse o disiplinin kısa adı ve rengi (listede gösterilir). */
@@ -2947,7 +3621,10 @@ export class Viewer implements OnInit {
     const before = this.toWorld(k.x, k.y);
     this.scale *= ev.deltaY < 0 ? 1.15 : 1 / 1.15;
     // İmlecin altındaki dünya noktası sabit kalacak şekilde merkez kaydırılır.
-    this.center = { x: before.x - (k.x - this.width / 2) / this.scale, y: before.y + (k.y - this.height / 2) / this.scale };
+    this.center = {
+      x: before.x - (k.x - this.width / 2) / this.scale,
+      y: before.y + (k.y - this.height / 2) / this.scale,
+    };
     this.draw();
   }
 
@@ -2968,7 +3645,9 @@ export class Viewer implements OnInit {
     // Kaydırırken ve serbest çizimde yakalama yok.
     const panning = !!this.drag?.onPointerMove || this.freehand;
     const snapped = panning ? null : this.snapAt(k);
-    const changed = (snapped?.x ?? NaN) !== (this.snap()?.x ?? NaN) || (snapped?.y ?? NaN) !== (this.snap()?.y ?? NaN);
+    const changed =
+      (snapped?.x ?? NaN) !== (this.snap()?.x ?? NaN) ||
+      (snapped?.y ?? NaN) !== (this.snap()?.y ?? NaN);
     this.snap.set(snapped);
     this.cursor.set(snapped ? { x: snapped.x, y: snapped.y } : this.toWorld(k.x, k.y));
     const d = this.draft();
@@ -3023,7 +3702,11 @@ export class Viewer implements OnInit {
         // Ölçülmüş şekilden sonraki tıklama yeni ölçüme başlar.
         this.areaClosed.set(false);
         this.areaPoints.set([d]);
-      } else if (points.length >= 3 && Math.hypot(...this.screenDelta(points[0], k)) <= CLOSE_DISTANCE_PX) this.areaClosed.set(true);
+      } else if (
+        points.length >= 3 &&
+        Math.hypot(...this.screenDelta(points[0], k)) <= CLOSE_DISTANCE_PX
+      )
+        this.areaClosed.set(true);
       else this.areaPoints.set([...points, d]);
     } else if (this.tool() === 'info') {
       void this.pickAt(d);
@@ -3064,7 +3747,10 @@ export class Viewer implements OnInit {
     this.noteText = '';
     this.noteDraft.set({
       world: d.points[0],
-      screen: { x: Math.max(0, Math.min(screen.x, this.width - 290)), y: Math.max(0, Math.min(screen.y, this.height - 170)) },
+      screen: {
+        x: Math.max(0, Math.min(screen.x, this.width - 290)),
+        y: Math.max(0, Math.min(screen.y, this.height - 170)),
+      },
     });
   }
 
@@ -3140,7 +3826,11 @@ export class Viewer implements OnInit {
   protected closeArea() {
     if (this.tool() !== 'area' || this.areaClosed()) return;
     const points = [...this.areaPoints()];
-    while (points.length > 1 && Math.hypot(...this.screenDelta(points.at(-1)!, this.toScreen(points.at(-2)!))) < 4) points.pop();
+    while (
+      points.length > 1 &&
+      Math.hypot(...this.screenDelta(points.at(-1)!, this.toScreen(points.at(-2)!))) < 4
+    )
+      points.pop();
     this.areaPoints.set(points);
     if (points.length >= 3) this.areaClosed.set(true);
     this.draw();
@@ -3176,7 +3866,8 @@ export class Viewer implements OnInit {
 
   /** Esc ölçümü, seçimi ve not taslağını temizler; alan ölçümünde Geri son köşeyi siler, Enter şekli kapatır. */
   protected onKey(ev: KeyboardEvent) {
-    if ((ev.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')) return;
+    if ((ev.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]'))
+      return;
     if (this.mode() !== 'dxf' || !this.dxf()) return;
     if (ev.key === 'F3') {
       // AutoCAD'deki gibi F3 nesneye yakalamayı açar ya da kapatır (tarayıcının "sonrakini bul"u yerine).
@@ -3190,7 +3881,11 @@ export class Viewer implements OnInit {
       this.areaClosed.set(false);
       this.cancelNote();
       this.clearPick();
-    } else if (this.tool() === 'markup' && this.draft()?.kind === 'polyline' && !this.draft()!.done) {
+    } else if (
+      this.tool() === 'markup' &&
+      this.draft()?.kind === 'polyline' &&
+      !this.draft()!.done
+    ) {
       if (ev.key === 'Backspace') {
         ev.preventDefault();
         const d = this.draft()!;
@@ -3220,7 +3915,10 @@ export class Viewer implements OnInit {
   }
 
   protected onFullscreenChange() {
-    this.fullscreen.set(!!document.fullscreenElement && document.fullscreenElement === this.layoutRef()?.nativeElement);
+    this.fullscreen.set(
+      !!document.fullscreenElement &&
+        document.fullscreenElement === this.layoutRef()?.nativeElement,
+    );
   }
 
   protected rgbText(color: number) {
@@ -3238,10 +3936,14 @@ export class Viewer implements OnInit {
    * karesi. <paramref name="short"/> çizim üzerindeki etiket için yalnızca ilk değer.
    */
   protected areaText(a: number, short = false) {
-    const perSquareMeter = ({ 4: 1e6, 5: 1e4, 6: 1 } as Record<number, number>)[this.dxf()?.unit ?? 6];
+    const perSquareMeter = ({ 4: 1e6, 5: 1e4, 6: 1 } as Record<number, number>)[
+      this.dxf()?.unit ?? 6
+    ];
     if (!perSquareMeter) return `${numberText(a)} ${this.unitName()}²`;
     const meters = `${numberText(a / perSquareMeter)} m²`;
-    return perSquareMeter === 1 || short ? meters : `${meters} (${numberText(a, 0)} ${this.unitName()}²)`;
+    return perSquareMeter === 1 || short
+      ? meters
+      : `${meters} (${numberText(a, 0)} ${this.unitName()}²)`;
   }
 
   /** Uzunluk, düzenin kağıt biriminde (mm ya da inç). */
@@ -3312,15 +4014,20 @@ export class Viewer implements OnInit {
     this.areaIndex.set(i);
     const b = this.dxf()?.bounds;
     const least = b ? Math.max(b.maxX - b.minX, b.maxY - b.minY) * 0.02 : 0;
-    const cx = (area.minX + area.maxX) / 2, cy = (area.minY + area.maxY) / 2;
-    const w = Math.max(area.maxX - area.minX, least) * 0.65, h = Math.max(area.maxY - area.minY, least) * 0.65;
+    const cx = (area.minX + area.maxX) / 2,
+      cy = (area.minY + area.maxY) / 2;
+    const w = Math.max(area.maxX - area.minX, least) * 0.65,
+      h = Math.max(area.maxY - area.minY, least) * 0.65;
     this.selectedRegion.set(null);
     this.fitTo({ minX: cx - w, minY: cy - h, maxX: cx + w, maxY: cy + h });
   }
 
   protected nextArea(step: number) {
     const n = this.diff()?.areas.length ?? 0;
-    if (n) this.goToArea((((this.areaIndex() < 0 && step < 0 ? 0 : this.areaIndex()) + step) % n + n) % n);
+    if (n)
+      this.goToArea(
+        ((((this.areaIndex() < 0 && step < 0 ? 0 : this.areaIndex()) + step) % n) + n) % n,
+      );
   }
 
   protected withoutGeometryText(f: DxfComparison) {
@@ -3334,9 +4041,15 @@ export class Viewer implements OnInit {
     const g = markupGeometry(i);
     const box = g && i.kind ? geometryBounds(i.kind, g) : null;
     if (box && Math.max(box.maxX - box.minX, box.maxY - box.minY) * this.scale > 40) {
-      const w = (box.maxX - box.minX) * 0.3, h = (box.maxY - box.minY) * 0.3;
+      const w = (box.maxX - box.minX) * 0.3,
+        h = (box.maxY - box.minY) * 0.3;
       this.selectedRegion.set(null);
-      this.fitTo({ minX: box.minX - w, minY: box.minY - h, maxX: box.maxX + w, maxY: box.maxY + h });
+      this.fitTo({
+        minX: box.minX - w,
+        minY: box.minY - h,
+        maxX: box.maxX + w,
+        maxY: box.maxY + h,
+      });
       return;
     }
     this.center = { x: i.x, y: i.y };
@@ -3373,10 +4086,15 @@ export class Viewer implements OnInit {
         : JSON.stringify(
             kind === 'highlight'
               ? { entity: draft.entities?.[0] }
-              : { points: draft.points.map((p) => [p.x, p.y]), ...(kind === 'text' ? { height: MARKUP_TEXT_PX / this.scale } : {}) },
+              : {
+                  points: draft.points.map((p) => [p.x, p.y]),
+                  ...(kind === 'text' ? { height: MARKUP_TEXT_PX / this.scale } : {}),
+                },
           );
     // Disiplinler üst üste açıkken işaretleme seçilen disiplinin dosyasına kaydedilir (EPYS-0018).
-    const target = pdf ? d.id : (this.markupTargets().find((f) => f.id === this.markupTarget())?.id ?? d.id);
+    const target = pdf
+      ? d.id
+      : (this.markupTargets().find((f) => f.id === this.markupTarget())?.id ?? d.id);
     this.saving.set(true);
     try {
       const fresh = await this.api.addMarkup(target, {

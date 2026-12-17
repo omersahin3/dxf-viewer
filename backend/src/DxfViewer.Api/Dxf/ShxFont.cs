@@ -47,12 +47,23 @@ public sealed class ShxFont
     public static ShxFont? Read(byte[] data)
     {
         var end = Array.IndexOf(data, (byte)0x1A, 0, Math.Min(data.Length, 64));
-        if (end < 0) return null;
+        if (end < 0)
+        {
+            return null;
+        }
+
         var header = Encoding.ASCII.GetString(data, 0, end).Trim();
         try
         {
-            if (header.StartsWith("AutoCAD-86 shapes 1.", StringComparison.Ordinal)) return ReadShapes(data, end + 1);
-            if (header.StartsWith("AutoCAD-86 unifont 1.", StringComparison.Ordinal)) return ReadUnifont(data, end + 1);
+            if (header.StartsWith("AutoCAD-86 shapes 1.", StringComparison.Ordinal))
+            {
+                return ReadShapes(data, end + 1);
+            }
+
+            if (header.StartsWith("AutoCAD-86 unifont 1.", StringComparison.Ordinal))
+            {
+                return ReadUnifont(data, end + 1);
+            }
         }
         catch (Exception e) when (e is IndexOutOfRangeException or ArgumentException) { }
         return null;
@@ -72,13 +83,28 @@ public sealed class ShxFont
         for (var k = 0; k < count; k++)
         {
             var (number, length) = (UInt16(data, index + k * 4), UInt16(data, index + k * 4 + 2));
-            if (pos + length > data.Length) break;
+            if (pos + length > data.Length)
+            {
+                break;
+            }
+
             var definition = Definition(data, pos, length);
-            if (number == 0) info = definition;
-            else shapes[number] = definition.Bytes;
+            if (number == 0)
+            {
+                info = definition;
+            }
+            else
+            {
+                shapes[number] = definition.Bytes;
+            }
+
             pos += length;
         }
-        if (info is { Bytes.Length: >= 2 } i) return new ShxFont(i.Name, i.Bytes[0], i.Bytes[1], unicode: false, shapes);
+        if (info is { Bytes.Length: >= 2 } i)
+        {
+            return new ShxFont(i.Name, i.Bytes[0], i.Bytes[1], unicode: false, shapes);
+        }
+
         return shapes.Count > 0 ? new ShxFont("", 0, 0, unicode: false, shapes) : null;
     }
 
@@ -90,14 +116,26 @@ public sealed class ShxFont
     {
         var infoLength = UInt16(data, at + 4);
         var info = Definition(data, at + 6, infoLength);
-        if (info.Bytes.Length < 2) return null;
+        if (info.Bytes.Length < 2)
+        {
+            return null;
+        }
+
         var shapes = new Dictionary<int, byte[]>();
-        for (var pos = at + 6 + infoLength; pos + 4 <= data.Length;)
+        for (var pos = at + 6 + infoLength; pos + 4 <= data.Length; )
         {
             var (number, length) = (UInt16(data, pos), UInt16(data, pos + 2));
             pos += 4;
-            if (pos + length > data.Length) break;
-            if (number != 0) shapes[number] = Definition(data, pos, length).Bytes;
+            if (pos + length > data.Length)
+            {
+                break;
+            }
+
+            if (number != 0)
+            {
+                shapes[number] = Definition(data, pos, length).Bytes;
+            }
+
             pos += length;
         }
         return new ShxFont(info.Name, info.Bytes[0], info.Bytes[1], unicode: true, shapes);
@@ -109,7 +147,11 @@ public sealed class ShxFont
     private static (string Name, byte[] Bytes) Definition(byte[] data, int at, int length)
     {
         var zero = Array.IndexOf(data, (byte)0, at, length);
-        if (zero < 0) return ("", data[at..(at + length)]);
+        if (zero < 0)
+        {
+            return ("", data[at..(at + length)]);
+        }
+
         return (Encoding.Latin1.GetString(data, at, zero - at), data[(zero + 1)..(at + length)]);
     }
 
@@ -124,31 +166,64 @@ public sealed class ShxFont
     public ShxGlyph? Glyph(Rune c, Encoding codePage)
     {
         // Bölünmez boşluk (yığın ayracı) ve diğer boşluklar olağan boşluktur.
-        if (Rune.IsWhiteSpace(c)) c = new Rune(' ');
+        if (Rune.IsWhiteSpace(c))
+        {
+            c = new Rune(' ');
+        }
+
         foreach (var number in Candidates(c, codePage))
+        {
             if (_shapes.ContainsKey(number))
+            {
                 return Glyph(number);
+            }
+        }
+
         var plain = Plain(c);
         if (plain != c)
+        {
             foreach (var number in Candidates(plain, codePage))
+            {
                 if (_shapes.ContainsKey(number))
+                {
                     return Glyph(number);
+                }
+            }
+        }
+
         return c.Value != '?' ? Glyph(new Rune('?'), codePage) : null;
     }
 
     private List<int> Candidates(Rune c, Encoding codePage)
     {
-        var special = c.Value switch { '°' => 127, '±' => 128, 'Ø' or 'ø' or 0x2205 or 0x2300 => 129, _ => 0 };
+        var special = c.Value switch
+        {
+            '°' => 127,
+            '±' => 128,
+            'Ø' or 'ø' or 0x2205 or 0x2300 => 129,
+            _ => 0,
+        };
         if (Unicode)
-            return special == 129 ? [0x2205, 0x2300, c.Value, special] : special != 0 ? [c.Value, special] : [c.Value];
+        {
+            return special == 129 ? [0x2205, 0x2300, c.Value, special]
+                : special != 0 ? [c.Value, special]
+                : [c.Value];
+        }
+
         List<int> numbers = special != 0 ? [special] : [];
-        if (c.Value < 128) numbers.Add(c.Value);
+        if (c.Value < 128)
+        {
+            numbers.Add(c.Value);
+        }
         else
         {
             Span<byte> bytes = stackalloc byte[8];
             Span<char> chars = stackalloc char[2];
             var length = c.EncodeToUtf16(chars);
-            if (codePage.GetBytes(chars[..length], bytes) is 1 && bytes[0] != '?') numbers.Add(bytes[0]);
+            if (codePage.GetBytes(chars[..length], bytes) is 1 && bytes[0] != '?')
+            {
+                numbers.Add(bytes[0]);
+            }
         }
         return numbers;
     }
@@ -156,9 +231,15 @@ public sealed class ShxFont
     /// <summary>Aksansız temel harf (NFD ayrıştırmasının ilk karakteri); noktasız ı için i.</summary>
     private static Rune Plain(Rune c)
     {
-        if (c.Value == 'ı') return new Rune('i');
+        if (c.Value == 'ı')
+        {
+            return new Rune('i');
+        }
+
         var decomposed = c.ToString().Normalize(NormalizationForm.FormD);
-        return Rune.DecodeFromUtf16(decomposed, out var first, out _) == System.Buffers.OperationStatus.Done ? first : c;
+        return Rune.DecodeFromUtf16(decomposed, out var first, out _) == System.Buffers.OperationStatus.Done
+            ? first
+            : c;
     }
 
     /// <summary>Şekil numarasının harfi (çizgileri ve ilerlemesi); şekil yoksa boş. Sonuç saklanır.</summary>
@@ -166,13 +247,20 @@ public sealed class ShxFont
     {
         lock (_glyphs)
         {
-            if (_glyphs.TryGetValue(number, out var known)) return known;
+            if (_glyphs.TryGetValue(number, out var known))
+            {
+                return known;
+            }
+
             ShxGlyph? glyph = null;
             if (_shapes.ContainsKey(number))
             {
                 var pen = new Pen();
                 // Eksik ya da bozuk tanımda o ana dek çizilen kalır.
-                try { Run(number, pen, 0); }
+                try
+                {
+                    Run(number, pen, 0);
+                }
                 catch (IndexOutOfRangeException) { }
                 pen.Lift();
                 glyph = new ShxGlyph(pen.X, pen.Strokes);
@@ -184,7 +272,9 @@ public sealed class ShxFont
     /// <summary>Kalem: konum, ölçek, kalem aşağıda mı, saklanan konumlar ve çizilen çizgiler.</summary>
     private sealed class Pen
     {
-        public double X, Y, Scale = 1;
+        public double X,
+            Y,
+            Scale = 1;
         public bool Down = true;
         public readonly Stack<(double X, double Y)> Saved = new();
         public readonly List<double[]> Strokes = [];
@@ -198,14 +288,22 @@ public sealed class ShxFont
                 _stroke.Add(Round(x));
                 _stroke.Add(Round(y));
             }
-            else Lift();
+            else
+            {
+                Lift();
+            }
+
             (X, Y) = (x, y);
         }
 
         /// <summary>Süren çizgiyi bitirir (kalem kalkınca ya da kalem inmeden yer değişince).</summary>
         public void Lift()
         {
-            if (_stroke is { Count: >= 4 }) Strokes.Add([.. _stroke]);
+            if (_stroke is { Count: >= 4 })
+            {
+                Strokes.Add([.. _stroke]);
+            }
+
             _stroke = null;
         }
 
@@ -226,13 +324,31 @@ public sealed class ShxFont
     /// <summary>16 yön: x ve y artışı (çapraz ara yönler yarım adım).</summary>
     private static readonly (double X, double Y)[] Directions =
     [
-        (1, 0), (1, 0.5), (1, 1), (0.5, 1), (0, 1), (-0.5, 1), (-1, 1), (-1, 0.5),
-        (-1, 0), (-1, -0.5), (-1, -1), (-0.5, -1), (0, -1), (0.5, -1), (1, -1), (1, -0.5)
+        (1, 0),
+        (1, 0.5),
+        (1, 1),
+        (0.5, 1),
+        (0, 1),
+        (-0.5, 1),
+        (-1, 1),
+        (-1, 0.5),
+        (-1, 0),
+        (-1, -0.5),
+        (-1, -1),
+        (-0.5, -1),
+        (0, -1),
+        (0.5, -1),
+        (1, -1),
+        (1, -0.5),
     ];
 
     private void Run(int number, Pen pen, int depth)
     {
-        if (depth > 8 || !_shapes.TryGetValue(number, out var b)) return;
+        if (depth > 8 || !_shapes.TryGetValue(number, out var b))
+        {
+            return;
+        }
+
         var i = 0;
         while (i < b.Length && Step(b, ref i, pen, depth, apply: true)) { }
     }
@@ -248,32 +364,77 @@ public sealed class ShxFont
         {
             var (dx, dy) = Directions[code & 0xF];
             var length = (code >> 4) * pen.Scale;
-            if (apply) pen.MoveTo(pen.X + dx * length, pen.Y + dy * length);
+            if (apply)
+            {
+                pen.MoveTo(pen.X + dx * length, pen.Y + dy * length);
+            }
+
             return true;
         }
         switch (code)
         {
-            case 0: return false;
-            case 1: if (apply) pen.Down = true; break;
-            case 2: if (apply) { pen.Down = false; pen.Lift(); } break;
-            case 3: if (apply && b[i] != 0) pen.Scale /= b[i]; i++; break;
-            case 4: if (apply && b[i] != 0) pen.Scale *= b[i]; i++; break;
-            case 5: if (apply) pen.Saved.Push((pen.X, pen.Y)); break;
+            case 0:
+                return false;
+            case 1:
+                if (apply)
+                {
+                    pen.Down = true;
+                }
+                break;
+            case 2:
+                if (apply)
+                {
+                    pen.Down = false;
+                    pen.Lift();
+                }
+                break;
+            case 3:
+                if (apply && b[i] != 0)
+                {
+                    pen.Scale /= b[i];
+                }
+                i++;
+                break;
+            case 4:
+                if (apply && b[i] != 0)
+                {
+                    pen.Scale *= b[i];
+                }
+                i++;
+                break;
+            case 5:
+                if (apply)
+                {
+                    pen.Saved.Push((pen.X, pen.Y));
+                }
+                break;
             case 6:
-                if (apply && pen.Saved.TryPop(out var saved)) { pen.Lift(); (pen.X, pen.Y) = saved; }
+                if (apply && pen.Saved.TryPop(out var saved))
+                {
+                    pen.Lift();
+                    (pen.X, pen.Y) = saved;
+                }
                 break;
             case 7:
             {
                 var sub = Unicode ? b[i] << 8 | b[i + 1] : b[i];
                 i += Unicode ? 2 : 1;
-                if (apply) Run(sub, pen, depth + 1);
+                if (apply)
+                {
+                    Run(sub, pen, depth + 1);
+                }
+
                 break;
             }
             case 8:
             {
                 var (dx, dy) = ((sbyte)b[i], (sbyte)b[i + 1]);
                 i += 2;
-                if (apply) pen.MoveTo(pen.X + dx * pen.Scale, pen.Y + dy * pen.Scale);
+                if (apply)
+                {
+                    pen.MoveTo(pen.X + dx * pen.Scale, pen.Y + dy * pen.Scale);
+                }
+
                 break;
             }
             case 9:
@@ -281,8 +442,15 @@ public sealed class ShxFont
                 {
                     var (dx, dy) = ((sbyte)b[i], (sbyte)b[i + 1]);
                     i += 2;
-                    if (dx == 0 && dy == 0) break;
-                    if (apply) pen.MoveTo(pen.X + dx * pen.Scale, pen.Y + dy * pen.Scale);
+                    if (dx == 0 && dy == 0)
+                    {
+                        break;
+                    }
+
+                    if (apply)
+                    {
+                        pen.MoveTo(pen.X + dx * pen.Scale, pen.Y + dy * pen.Scale);
+                    }
                 }
                 break;
             case 10:
@@ -290,7 +458,11 @@ public sealed class ShxFont
                 // Sekizde bir yay: yarıçap, sonra işaretli bayt: eksiyse saat yönü; 0SC: S başlangıç sekizlisi, C sekizli sayısı (0 = tam daire).
                 var (r, octants) = (b[i] * pen.Scale, (sbyte)b[i + 1]);
                 i += 2;
-                if (!apply) break;
+                if (!apply)
+                {
+                    break;
+                }
+
                 var (s, c, cw) = Octants(octants);
                 var start = s * 45.0;
                 ArcFrom(pen, r, start, (c == 0 ? 8 : c) * 45.0 * (cw ? -1 : 1));
@@ -303,14 +475,34 @@ public sealed class ShxFont
                 var r = (b[i + 2] << 8 | b[i + 3]) * pen.Scale;
                 var octants = (sbyte)b[i + 4];
                 i += 5;
-                if (!apply) break;
+                if (!apply)
+                {
+                    break;
+                }
+
                 var (s, c, cw) = Octants(octants);
-                if (c == 0) c = 8;
+                if (c == 0)
+                {
+                    c = 8;
+                }
+
                 var start = s * 45 + startOffset * 45.0 / 256;
                 var end = (cw ? s - c + 1 : s + c - 1) * 45 + endOffset * 45.0 / 256;
                 var sweep = end - start;
-                if (cw) { while (sweep >= 0) sweep -= 360; }
-                else { while (sweep <= 0) sweep += 360; }
+                if (cw)
+                {
+                    while (sweep >= 0)
+                    {
+                        sweep -= 360;
+                    }
+                }
+                else
+                {
+                    while (sweep <= 0)
+                    {
+                        sweep += 360;
+                    }
+                }
                 ArcFrom(pen, r, start, sweep);
                 break;
             }
@@ -318,12 +510,20 @@ public sealed class ShxFont
                 Bulge(b, ref i, pen, apply);
                 break;
             case 13:
-                while (b[i] != 0 || b[i + 1] != 0) Bulge(b, ref i, pen, apply);
+                while (b[i] != 0 || b[i + 1] != 0)
+                {
+                    Bulge(b, ref i, pen, apply);
+                }
+
                 i += 2;
                 break;
             case 14:
                 // Yalnızca dikey yazıda işlenecek komut: yatay yazıda atlanır.
-                if (i < b.Length) Step(b, ref i, pen, depth, apply: false);
+                if (i < b.Length)
+                {
+                    Step(b, ref i, pen, depth, apply: false);
+                }
+
                 break;
         }
         return true;
@@ -348,9 +548,17 @@ public sealed class ShxFont
     {
         var (dx, dy, bulge) = ((sbyte)b[i] * pen.Scale, (sbyte)b[i + 1] * pen.Scale, (sbyte)b[i + 2] / 127.0);
         i += 3;
-        if (!apply) return;
+        if (!apply)
+        {
+            return;
+        }
+
         var chord = Math.Sqrt(dx * dx + dy * dy);
-        if (bulge == 0 || chord == 0) { pen.MoveTo(pen.X + dx, pen.Y + dy); return; }
+        if (bulge == 0 || chord == 0)
+        {
+            pen.MoveTo(pen.X + dx, pen.Y + dy);
+            return;
+        }
         var theta = 4 * Math.Atan(bulge);
         // Merkez kirişin ortasından kirişe dik: uzaklığı (kiriş / 2) / tan(θ / 2); artı şişkinlikte solda.
         var offset = chord / 2 / Math.Tan(theta / 2);
@@ -374,15 +582,36 @@ public sealed class ShxFont
         var usage = new Dictionary<string, SortedSet<Rune>>(StringComparer.OrdinalIgnoreCase);
         void Add(string? font, string text, int from, int to)
         {
-            if (!DxfParser.IsShxFont(font)) return;
-            if (!usage.TryGetValue(font!, out var chars)) usage[font!] = chars = [new Rune(' '), new Rune('/')];
+            if (!DxfParser.IsShxFont(font))
+            {
+                return;
+            }
+
+            if (!usage.TryGetValue(font!, out var chars))
+            {
+                usage[font!] = chars = [new Rune(' '), new Rune('/')];
+            }
+
             foreach (var c in text.AsSpan(from, to - from).EnumerateRunes())
-                if (c.Value is not ('\n' or '\t' or '\r')) chars.Add(c);
+            {
+                if (c.Value is not ('\n' or '\t' or '\r'))
+                {
+                    chars.Add(c);
+                }
+            }
         }
         foreach (var v in drawing.Layouts.SelectMany(l => l.Content.Entities).Concat(drawing.Entities))
         {
-            if (v.Text is not { } text) continue;
-            if (v.Spans is not { Count: > 0 } spans) { Add(v.Font, text, 0, text.Length); continue; }
+            if (v.Text is not { } text)
+            {
+                continue;
+            }
+
+            if (v.Spans is not { Count: > 0 } spans)
+            {
+                Add(v.Font, text, 0, text.Length);
+                continue;
+            }
             for (var k = 0; k < spans.Count; k++)
             {
                 var from = Math.Clamp(spans[k].Start, 0, text.Length);
@@ -391,7 +620,13 @@ public sealed class ShxFont
             }
         }
         foreach (var shape in drawing.LinetypeShapes.Values.SelectMany(s => s))
-            if (shape.Text is { } text) Add(shape.Font, text, 0, text.Length);
+        {
+            if (shape.Text is { } text)
+            {
+                Add(shape.Font, text, 0, text.Length);
+            }
+        }
+
         return usage;
     }
 
@@ -401,12 +636,19 @@ public sealed class ShxFont
     /// 133 CIRC1 (FENCELINE1: daire), 134 BAT (BATTING: yalıtım kıvrımı; iki yarım kıvrım çizgi üstünde ve altında S
     /// çizer).
     /// </summary>
-    public static ShxFont StandardLinetypeShapes { get; } = new("ltypeshp", 0, 0, unicode: false, new Dictionary<int, byte[]>
-    {
-        [130] = [2, 0x1C, 1, 0x24, 2, 0x1C, 0],
-        [131] = [0x12, 0x1E, 0],
-        [132] = [0x14, 0x20, 0x2C, 0x28, 0x14, 2, 0x20, 0],
-        [133] = [10, 1, 0xC0, 2, 0x20, 0],
-        [134] = [0x25, 10, 2, 0xBC, 0x2B, 0]
-    });
+    public static ShxFont StandardLinetypeShapes { get; } =
+        new(
+            "ltypeshp",
+            0,
+            0,
+            unicode: false,
+            new Dictionary<int, byte[]>
+            {
+                [130] = [2, 0x1C, 1, 0x24, 2, 0x1C, 0],
+                [131] = [0x12, 0x1E, 0],
+                [132] = [0x14, 0x20, 0x2C, 0x28, 0x14, 2, 0x20, 0],
+                [133] = [10, 1, 0xC0, 2, 0x20, 0],
+                [134] = [0x25, 10, 2, 0xBC, 0x2B, 0],
+            }
+        );
 }

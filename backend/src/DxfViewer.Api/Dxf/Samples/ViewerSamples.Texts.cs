@@ -18,22 +18,32 @@ public static partial class ViewerSamples
         w.Style("DAR", "arial.ttf", "Arial", width: 0.7);
 
         // 1. Yazı tipleri
-        var (x, y) = s.Panel("1 · YAZI TİPLERİ VE EŞLEME",
-            "Stilin aile adı, kalın/italik bayrakları ya da yazı tipi dosyası okunur. Yanlış yazılmış aile adları en yakın " +
-            "yazı tipine düzeltilir (Times NewRoman, Calibry). SHX çizgi yazı tipleri sunucudaki dosyadan, yoksa yedeğiyle çizilir.");
+        var (x, y) = s.Panel(
+            "1 · YAZI TİPLERİ VE EŞLEME",
+            "Stilin aile adı, kalın/italik bayrakları ya da yazı tipi dosyası okunur. Yanlış yazılmış aile adları en yakın "
+                + "yazı tipine düzeltilir (Times NewRoman, Calibry). SHX çizgi yazı tipleri sunucudaki dosyadan, yoksa yedeğiyle çizilir."
+        );
         m.Text("YAZI", x + 2, y + 23, 1.0, "Arial (Standard stili): Çağdaş ışık, öğütülmüş şeker", "Standard");
         m.Text("YAZI", x + 2, y + 20.4, 1.0, "Times New Roman: stilde \"Times NewRoman\" yazılmış", "TIMES");
         m.Text("YAZI", x + 2, y + 17.8, 1.0, "Kalın Times: stilde yalnızca timesbd.ttf dosyası var", "KALIN");
         m.Text("YAZI", x + 2, y + 15.2, 1.0, "SHX çizgi yazı tipi: simplex.shx", "SIMPLEX");
         m.Text("YAZI", x + 2, y + 12.6, 1.0, "SHX çizgi yazı tipi: romans.shx", "ROMANS");
-        m.MText("YAZI", x + 2, y + 10.9, 1.0, @"{\fCalibry|b0|i0|c162|p34;Calibri: MTEXT kodunda ""Calibry"" yazılmış}");
+        m.MText(
+            "YAZI",
+            x + 2,
+            y + 10.9,
+            1.0,
+            @"{\fCalibry|b0|i0|c162|p34;Calibri: MTEXT kodunda ""Calibry"" yazılmış}"
+        );
         m.MText("YAZI", x + 2, y + 8.3, 1.0, @"{\fArial|b1|i1|c162|p34;Kalın ve italik: f kodunun b1, i1 bayrakları}");
         m.MText("YAZI", x + 2, y + 5.7, 1.0, @"{\fCourier New|b0|i0|c162|p49;Courier New: eşit aralıklı yazı}");
 
         // 2. Genişlik çarpanı
-        (x, y) = s.Panel("2 · GENİŞLİK ÇARPANI",
-            "TEXT kendi genişlik çarpanını (41) taşır; MTEXT stilin çarpanını kullanır, W koduyla değiştirir. Eşit olmayan " +
-            "ölçekli bloktaki yazı da uzar.");
+        (x, y) = s.Panel(
+            "2 · GENİŞLİK ÇARPANI",
+            "TEXT kendi genişlik çarpanını (41) taşır; MTEXT stilin çarpanını kullanır, W koduyla değiştirir. Eşit olmayan "
+                + "ölçekli bloktaki yazı da uzar."
+        );
         var row = y + 23.5;
         foreach (var factor in new[] { 0.5, 0.75, 1.0, 1.5, 2.0 })
         {
@@ -49,9 +59,11 @@ public static partial class ViewerSamples
         s.Label(x + 27, y + 5.7, "blok 1,8 × 1 ölçekli");
 
         // 3. Ters ve baş aşağı yazılar
-        (x, y) = s.Panel("3 · TERS VE BAŞ AŞAĞI YAZILAR",
-            "TEXT'in oluşturma bayrakları (71): 2 ters, 4 baş aşağı, ikisi birden 180° döndürülmüş düz yazı. Aynalanmış " +
-            "bloktaki yazı AutoCAD'deki gibi aynalı görünür. Kırmızı artı yazının ekleme noktasıdır.");
+        (x, y) = s.Panel(
+            "3 · TERS VE BAŞ AŞAĞI YAZILAR",
+            "TEXT'in oluşturma bayrakları (71): 2 ters, 4 baş aşağı, ikisi birden 180° döndürülmüş düz yazı. Aynalanmış "
+                + "bloktaki yazı AutoCAD'deki gibi aynalı görünür. Kırmızı artı yazının ekleme noktasıdır."
+        );
         void Flagged(double px, double py, int flags, string label)
         {
             Cross(m, px, py);
@@ -72,21 +84,37 @@ public static partial class ViewerSamples
         s.Label(x + 24, y + 4.2, "aynalanmış blok (X ölçeği -1)");
 
         // 4. Bağlantı noktaları
-        (x, y) = s.Panel("4 · MTEXT BAĞLANTI NOKTALARI",
-            "MTEXT'in bağlantı noktası (71) yazının ekleme noktasına göre nereye yerleşeceğini belirler: 1 sol üst … 9 sağ alt. " +
-            "Kırmızı artı ekleme noktasıdır.");
-        string[] names = ["Sol üst", "Orta üst", "Sağ üst", "Sol orta", "Orta", "Sağ orta", "Sol alt", "Orta alt", "Sağ alt"];
+        (x, y) = s.Panel(
+            "4 · MTEXT BAĞLANTI NOKTALARI",
+            "MTEXT'in bağlantı noktası (71) yazının ekleme noktasına göre nereye yerleşeceğini belirler: 1 sol üst … 9 sağ alt. "
+                + "Kırmızı artı ekleme noktasıdır."
+        );
+        string[] names =
+        [
+            "Sol üst",
+            "Orta üst",
+            "Sağ üst",
+            "Sol orta",
+            "Orta",
+            "Sağ orta",
+            "Sol alt",
+            "Orta alt",
+            "Sağ alt",
+        ];
         for (var k = 1; k <= 9; k++)
         {
-            double px = x + 7 + (k - 1) % 3 * 13, py = y + 21.5 - (k - 1) / 3 * 7;
+            double px = x + 7 + (k - 1) % 3 * 13,
+                py = y + 21.5 - (k - 1) / 3 * 7;
             Cross(m, px, py);
             m.MText("YAZI", px, py, 0.8, $@"{names[k - 1]}\P(71 = {k})", attachment: k);
         }
 
         // 5. Biçim kodları
-        (x, y) = s.Panel("5 · YAZININ ORTASINDAKİ BİÇİM KODLARI",
-            "Her bölüm kendi yüksekliği, genişliği, yazı tipi, rengi ve çizgileriyle çizilir: H, W, f, C ve c (gerçek renk), " +
-            "L, O, K, Q, T, A ve S (kesir, tolerans) kodları; TEXT'te alt/üst çizgi, çap, derece ve artı-eksi kısaltmaları; Unicode kodları.");
+        (x, y) = s.Panel(
+            "5 · YAZININ ORTASINDAKİ BİÇİM KODLARI",
+            "Her bölüm kendi yüksekliği, genişliği, yazı tipi, rengi ve çizgileriyle çizilir: H, W, f, C ve c (gerçek renk), "
+                + "L, O, K, Q, T, A ve S (kesir, tolerans) kodları; TEXT'te alt/üst çizgi, çap, derece ve artı-eksi kısaltmaları; Unicode kodları."
+        );
         string[] coded =
         [
             @"Yükseklik: {\H1.6x;büyük} ve {\H0.6x;küçük} harfler",
@@ -99,25 +127,46 @@ public static partial class ViewerSamples
             @"Dikey hiza: {\H2x;B}{\A0;taban}{\A1;orta}{\A2;üst}",
             @"Unicode: m\U+00B2, \U+00B1 0,5, \U+2205 50",
         ];
-        for (var i = 0; i < coded.Length; i++) m.MText("YAZI", x + 2, y + 24.8 - i * 2.15, 0.8, coded[i]);
+        for (var i = 0; i < coded.Length; i++)
+        {
+            m.MText("YAZI", x + 2, y + 24.8 - i * 2.15, 0.8, coded[i]);
+        }
+
         m.Text("YAZI", x + 2, y + 4.6, 0.8, "TEXT: %%uALT ÇİZGİ%%u %%oÜST ÇİZGİ%%o çap %%c50 açı 90%%d %%p0,5");
 
         // 6. Paragraflar ve sekmeler
-        (x, y) = s.Panel("6 · PARAGRAF HİZASI, GİRİNTİ VE SEKMELER",
-            "Paragraf kodları (pxqc hiza, pxi ilk satır, l sol girinti, t sekme durağı) sonraki paragraflara geçer; değerler " +
-            "yazı yüksekliğinin katıdır. Sekme durağı yoksa duraklar yazı yüksekliğinin 4 katı aralıklıdır.");
+        (x, y) = s.Panel(
+            "6 · PARAGRAF HİZASI, GİRİNTİ VE SEKMELER",
+            "Paragraf kodları (pxqc hiza, pxi ilk satır, l sol girinti, t sekme durağı) sonraki paragraflara geçer; değerler "
+                + "yazı yüksekliğinin katıdır. Sekme durağı yoksa duraklar yazı yüksekliğinin 4 katı aralıklıdır."
+        );
         m.Line("ISARET", x + 2, y + 25.3, x + 2, y + 16.5);
         m.Line("ISARET", x + 19, y + 25.3, x + 19, y + 16.5);
-        m.MText("YAZI", x + 2, y + 25, 0.7,
+        m.MText(
+            "YAZI",
+            x + 2,
+            y + 25,
+            0.7,
             @"\pxqc;Ortalanmış paragraf: satırlar kutunun ortasına hizalanır.\P\pxqr;Sağa hizalı paragraf.\P\pxql;Sola hizalı; hiza kodu sonraki paragraflara da geçer.",
-            width: 17);
+            width: 17
+        );
         m.Line("ISARET", x + 21, y + 25.3, x + 21, y + 16.5);
         m.Line("ISARET", x + 38, y + 25.3, x + 38, y + 16.5);
-        m.MText("YAZI", x + 21, y + 25, 0.6,
+        m.MText(
+            "YAZI",
+            x + 21,
+            y + 25,
+            0.6,
             @"\pxi-1.5,l1.5,t1.5;1.^IBirinci madde: asılı girintiyle ikinci satır metnin hizasından başlar.\P2.^Iİkinci madde.\P3.^IÜçüncü madde.",
-            width: 17);
-        m.MText("YAZI", x + 2, y + 14.2, 0.65,
-            @"\pxt9,17;Mahal^IAlan (m\U+00B2)^IDöşeme\PSalon^I32,40^IParke\PMutfak^I12,15^ISeramik\PBanyo^I6,80^ISeramik");
+            width: 17
+        );
+        m.MText(
+            "YAZI",
+            x + 2,
+            y + 14.2,
+            0.65,
+            @"\pxt9,17;Mahal^IAlan (m\U+00B2)^IDöşeme\PSalon^I32,40^IParke\PMutfak^I12,15^ISeramik\PBanyo^I6,80^ISeramik"
+        );
         m.MText("YAZI", x + 2, y + 7.2, 0.65, @"Varsayılan duraklar:^Ia^Ibb^Iccc^Idddd");
         m.MText("YAZI", x + 2, y + 5.4, 0.65, @"\pi3,l3;Eski biçim (p, x yok): girinti çizim birimiyle, 3 m");
         return s.Finish();

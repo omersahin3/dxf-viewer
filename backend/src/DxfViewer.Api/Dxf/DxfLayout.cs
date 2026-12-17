@@ -32,11 +32,30 @@ public sealed class DxfLayout
     public (Point Min, Point Max)? Bounds()
     {
         var all = new List<(Point Min, Point Max)>();
-        if (Paper is { } paper) all.Add(paper);
-        if (Content.Bounds() is { } content) all.Add(content);
-        foreach (var v in Viewports) all.Add(v.Box);
-        if (all.Count == 0) return null;
-        return (new Point(all.Min(b => b.Min.X), all.Min(b => b.Min.Y)), new Point(all.Max(b => b.Max.X), all.Max(b => b.Max.Y)));
+        if (Paper is { } paper)
+        {
+            all.Add(paper);
+        }
+
+        if (Content.Bounds() is { } content)
+        {
+            all.Add(content);
+        }
+
+        foreach (var v in Viewports)
+        {
+            all.Add(v.Box);
+        }
+
+        if (all.Count == 0)
+        {
+            return null;
+        }
+
+        return (
+            new Point(all.Min(b => b.Min.X), all.Min(b => b.Min.Y)),
+            new Point(all.Max(b => b.Max.X), all.Max(b => b.Max.Y))
+        );
     }
 }
 
@@ -49,8 +68,17 @@ public sealed class DxfLayout
 /// pencerede dondurulmuş katmanlardır. <paramref name="Order"/>: pencerenin içeriği <see cref="DxfLayout.Content"/>
 /// varlıklarından bu sıradakinden önce çizilir (öncekiler altında, sonrakiler üstünde kalır).
 /// </summary>
-public sealed record DxfViewport(Point Center, double Width, double Height, Point ViewCenter, double Scale, double Twist,
-    IReadOnlyList<string> FrozenLayers, IReadOnlyList<Point>? Clip, int Order)
+public sealed record DxfViewport(
+    Point Center,
+    double Width,
+    double Height,
+    Point ViewCenter,
+    double Scale,
+    double Twist,
+    IReadOnlyList<string> FrozenLayers,
+    IReadOnlyList<Point>? Clip,
+    int Order
+)
 {
     /// <summary>Model noktasını kağıda taşır.</summary>
     public DxfTransform ModelToPaper
@@ -59,7 +87,14 @@ public sealed record DxfViewport(Point Center, double Width, double Height, Poin
         {
             var radians = Twist * Math.PI / 180;
             var (c, s) = (Math.Cos(radians) * Scale, Math.Sin(radians) * Scale);
-            return new DxfTransform(c, s, -s, c, Center.X - (c * ViewCenter.X - s * ViewCenter.Y), Center.Y - (s * ViewCenter.X + c * ViewCenter.Y));
+            return new DxfTransform(
+                c,
+                s,
+                -s,
+                c,
+                Center.X - (c * ViewCenter.X - s * ViewCenter.Y),
+                Center.Y - (s * ViewCenter.X + c * ViewCenter.Y)
+            );
         }
     }
 
@@ -73,20 +108,34 @@ public sealed record DxfViewport(Point Center, double Width, double Height, Poin
     }
 
     /// <summary>Pencerenin kağıttaki sınır kutusu (kırpma çokgeni varsa onunki).</summary>
-    public (Point Min, Point Max) Box => Clip is { Count: > 0 } clip
-        ? (new Point(clip.Min(n => n.X), clip.Min(n => n.Y)), new Point(clip.Max(n => n.X), clip.Max(n => n.Y)))
-        : (new Point(Center.X - Width / 2, Center.Y - Height / 2), new Point(Center.X + Width / 2, Center.Y + Height / 2));
+    public (Point Min, Point Max) Box =>
+        Clip is { Count: > 0 } clip
+            ? (new Point(clip.Min(n => n.X), clip.Min(n => n.Y)), new Point(clip.Max(n => n.X), clip.Max(n => n.Y)))
+            : (
+                new Point(Center.X - Width / 2, Center.Y - Height / 2),
+                new Point(Center.X + Width / 2, Center.Y + Height / 2)
+            );
 
     /// <summary>Kağıttaki nokta pencerenin içinde mi (kırpma çokgeninde çift-tek kuralıyla).</summary>
     public bool Contains(Point paper)
     {
         if (Clip is not { Count: >= 3 } n)
+        {
             return Math.Abs(paper.X - Center.X) <= Width / 2 && Math.Abs(paper.Y - Center.Y) <= Height / 2;
+        }
+
         var inside = false;
         for (int i = 0, j = n.Count - 1; i < n.Count; j = i++)
-            if ((n[i].Y > paper.Y) != (n[j].Y > paper.Y) &&
-                paper.X < (n[j].X - n[i].X) * (paper.Y - n[i].Y) / (n[j].Y - n[i].Y) + n[i].X)
+        {
+            if (
+                (n[i].Y > paper.Y) != (n[j].Y > paper.Y)
+                && paper.X < (n[j].X - n[i].X) * (paper.Y - n[i].Y) / (n[j].Y - n[i].Y) + n[i].X
+            )
+            {
                 inside = !inside;
+            }
+        }
+
         return inside;
     }
 }

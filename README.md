@@ -87,7 +87,7 @@ backend/
     Controllers/                HTTP uç noktaları: Projects, Files, Markups, Drawings, System (sağlık, disiplinler)
     Services/                   İş kuralları: proje, dosya, not ve çizim servisleri, dosya deposu, çizim önbelleği ve hazırlık kuyruğu
     Models/                     Varlıklar (Project, ProjectFile, Markup), disiplinler, istek ve yanıt modelleri (DTO)
-    Data/                       EF Core (SQLite) bağlamı ve veritabanı kurulumu
+    Database/                   EF Core (SQLite) bağlamı ve veritabanı kurulumu (çalışma verisi ayrıca data/ altında)
     Dxf/                        DXF/PDF ayrıştırıcılar, karşılaştırma, SHX yazı tipleri, örnek çizimler (ASP.NET ve EF bağımlılığı yok)
     Hosting/                    Hata yönetimi ve masaüstü paketi
     Program.cs                  Servis kayıtları ve ara katmanlar
@@ -136,4 +136,31 @@ cd frontend; npm start
 # Testler (367 birim ve entegrasyon testi: DXF/PDF ayrıştırma, gömülü DXF, karşılaştırma, önbellek ve kuyruk,
 # yükleme ve sürümleme, notlar, şema yükseltme)
 cd backend; dotnet test
+```
+
+### Kod yazım kuralları
+
+Kurallar depoda tutulur ve derlemede denetlenir; biçimi elle değil araçlar belirler.
+
+- **C#:** Kök `.editorconfig` adlandırma ve stil kurallarını (süslü parantez zorunlu, dosya kapsamlı namespace,
+  `_camelCase` özel alanlar, gereksiz `using` yok) içerir. `backend/Directory.Build.props` .NET çözümleyicilerinin
+  önerilen kurallarını açar ve kod stilini derlemede denetler; derleme uyarısız olmalıdır. Biçimi
+  [CSharpier](https://csharpier.com) belirler (yerel araç, `backend/dotnet-tools.json`).
+- **TypeScript ve Angular şablonları:** [angular-eslint](https://github.com/angular-eslint/angular-eslint) önerilen
+  kuralları ve şablon erişilebilirlik kuralları (`frontend/eslint.config.js`); biçimi Prettier belirler
+  (`frontend/.prettierrc`).
+- Bir kuralın kapatıldığı yerde gerekçesi hemen üstündeki açıklamada yazar.
+
+```powershell
+# C#: aracı bir kez kur, sonra biçimlendir ya da denetle
+cd backend; dotnet tool restore
+dotnet csharpier format .      # biçimlendirir
+dotnet csharpier check .       # yalnızca denetler
+dotnet build                   # çözümleyici ve stil uyarıları
+
+# Arayüz
+cd frontend
+npm run lint                   # angular-eslint
+npm run format                 # Prettier ile biçimlendirir
+npm run format:check           # yalnızca denetler
 ```

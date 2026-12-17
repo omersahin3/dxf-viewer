@@ -16,25 +16,48 @@ public static partial class ViewerSamples
         w.Layer("KATI", 4);
 
         // 1. Eğriler
-        var (x, y) = s.Panel("1 · EĞRİLER: SPLINE, ELİPS VE BOMBELİ KENARLAR",
-            "SPLINE kontrol noktalarından (gri çokgen) NURBS eğrisi olarak hesaplanır. Elips tam ya da parametre aralığıyla " +
-            "yay olarak; çoklu çizgi kenarları bombe (bulge) değeriyle yay olarak çizilir.");
+        var (x, y) = s.Panel(
+            "1 · EĞRİLER: SPLINE, ELİPS VE BOMBELİ KENARLAR",
+            "SPLINE kontrol noktalarından (gri çokgen) NURBS eğrisi olarak hesaplanır. Elips tam ya da parametre aralığıyla "
+                + "yay olarak; çoklu çizgi kenarları bombe (bulge) değeriyle yay olarak çizilir."
+        );
         (double X, double Y)[] control =
-            [(x + 2, y + 17), (x + 7, y + 25), (x + 12, y + 14), (x + 19, y + 24), (x + 25, y + 15), (x + 31, y + 23), (x + 38, y + 17)];
+        [
+            (x + 2, y + 17),
+            (x + 7, y + 25),
+            (x + 12, y + 14),
+            (x + 19, y + 24),
+            (x + 25, y + 15),
+            (x + 31, y + 23),
+            (x + 38, y + 17),
+        ];
         m.Polyline("YARDIMCI", false, [.. control.Select(p => (Vertex)p)]);
-        foreach (var (px, py) in control) m.Circle("YARDIMCI", px, py, 0.2);
+        foreach (var (px, py) in control)
+        {
+            m.Circle("YARDIMCI", px, py, 0.2);
+        }
+
         m.Spline(new Pen("EGRI", Lineweight: 50), 3, control);
         m.Ellipse("EGRI", x + 7, y + 8.5, 4.2, 1.6, 0.45);
         s.Label(x + 2, y + 4.6, "tam elips (döndürülmüş)");
         m.Ellipse("EGRI", x + 19, y + 7.5, 5, 0, 0.5, 0, 1.25 * Math.PI);
         s.Label(x + 14, y + 4.6, "elips yayı (0 … 1,25π)");
-        m.Polyline("EGRI", true, (x + 27, y + 5.5), new Vertex(x + 37, y + 5.5, 0.6), (x + 37, y + 11.5), new Vertex(x + 27, y + 11.5, -0.4));
+        m.Polyline(
+            "EGRI",
+            true,
+            (x + 27, y + 5.5),
+            new Vertex(x + 37, y + 5.5, 0.6),
+            (x + 37, y + 11.5),
+            new Vertex(x + 27, y + 11.5, -0.4)
+        );
         s.Label(x + 27, y + 4.6, "bombeli kenarlar");
 
         // 2. Bölge ve katılar
-        (x, y) = s.Panel("2 · BÖLGE VE KATILAR (SAT)",
-            "AutoCAD 2010 ve öncesinde bölge (REGION) ve katıların (3DSOLID) geometrisi kaydın içinde şifreli SAT metnidir; " +
-            "kenarları üstten bakışla çizilir. Kutu 30° döndürülmüş (gövde dönüşümü), silindirin alt ve üst çemberi üst üstedir.");
+        (x, y) = s.Panel(
+            "2 · BÖLGE VE KATILAR (SAT)",
+            "AutoCAD 2010 ve öncesinde bölge (REGION) ve katıların (3DSOLID) geometrisi kaydın içinde şifreli SAT metnidir; "
+                + "kenarları üstten bakışla çizilir. Kutu 30° döndürülmüş (gövde dönüşümü), silindirin alt ve üst çemberi üst üstedir."
+        );
         var region = new Sat(0, x + 3, y + 14);
         region.Rectangle(0, 0, 12, 8, 0);
         region.Circle(6, 4, 0, 2);
@@ -43,7 +66,11 @@ public static partial class ViewerSamples
         var box = new Sat(30, x + 27, y + 13);
         box.Rectangle(0, 0, 7, 5, 0);
         box.Rectangle(0, 0, 7, 5, 4);
-        foreach (var (cx, cy) in new[] { (0.0, 0.0), (7.0, 0.0), (7.0, 5.0), (0.0, 5.0) }) box.Line(cx, cy, 0, cx, cy, 4);
+        foreach (var (cx, cy) in new[] { (0.0, 0.0), (7.0, 0.0), (7.0, 5.0), (0.0, 5.0) })
+        {
+            box.Line(cx, cy, 0, cx, cy, 4);
+        }
+
         m.Modeler("KATI", "3DSOLID", box.ToString());
         s.Label(x + 22, y + 12.6, "katı: kutu, 30° döndürülmüş");
         var cylinder = new Sat(0, x + 10, y + 7.5);
@@ -54,9 +81,11 @@ public static partial class ViewerSamples
         s.Label(x + 15, y + 7.3, "katı: silindir");
 
         // 3. Kat planı ve kâğıt alanı düzeni
-        (x, y) = s.Panel("3 · KAT PLANI VE KÂĞIT ALANI DÜZENİ",
-            "Çizimin altındaki \"A3 PAFTA\" sekmesi bu planı kâğıtta iki pencereyle gösterir: genel plan 1/100 ölçekte ve " +
-            "MOBILYA katmanı o pencerede dondurulmuş; yatak odası detayı 1/50 ölçekte, sekizgen sınıra kırpılmış.");
+        (x, y) = s.Panel(
+            "3 · KAT PLANI VE KÂĞIT ALANI DÜZENİ",
+            "Çizimin altındaki \"A3 PAFTA\" sekmesi bu planı kâğıtta iki pencereyle gösterir: genel plan 1/100 ölçekte ve "
+                + "MOBILYA katmanı o pencerede dondurulmuş; yatak odası detayı 1/50 ölçekte, sekizgen sınıra kırpılmış."
+        );
         var (px0, py0) = (x + 14, y + 9);
         var furniture = DrawFlat(w, m, px0, py0, revised: false, frame: false);
 
@@ -77,7 +106,12 @@ public static partial class ViewerSamples
         // Genel plan: 170 × 140 mm pencere, 14 m görünüm yüksekliği → 1 m = 10 mm (1/100).
         paper.Viewport("VP", 2, 125, 160, 170, 140, px0 + 6, py0 + 3.2, 14, frozen: furniture);
         // Detay: sekizgen sınır; 110 mm pencere, 5,5 m görünüm → 1 m = 20 mm (1/50).
-        var octagon = Enumerable.Range(0, 8).Select(i => (Vertex)(340 + 55 * Math.Cos((i + 0.5) * Math.PI / 4), 150 + 55 * Math.Sin((i + 0.5) * Math.PI / 4))).ToArray();
+        var octagon = Enumerable
+            .Range(0, 8)
+            .Select(i =>
+                (Vertex)(340 + 55 * Math.Cos((i + 0.5) * Math.PI / 4), 150 + 55 * Math.Sin((i + 0.5) * Math.PI / 4))
+            )
+            .ToArray();
         var clip = paper.Polyline("VP", true, octagon);
         paper.Viewport("VP", 3, 340, 150, 110, 110, px0 + 9, py0 + 2.6, 5.5, clip: clip);
         w.Layout("Model", DxfWriter.ModelSpaceRecord, 0);
@@ -100,7 +134,9 @@ public static partial class ViewerSamples
             var (c, s) = (Math.Cos(a), Math.Sin(a));
             _records.Add("body $-1 -1 $-1 $1 $-1 $2 #");
             _records.Add("lump $-1 -1 $-1 $-1 $3 $0 #");
-            _records.Add($"transform $-1 -1 {N(c)} {N(s)} 0 {N(-s)} {N(c)} 0 0 0 1 {N(x)} {N(y)} 0 1 {(angle == 0 ? "no_rotate" : "rotate")} no_reflect no_shear #");
+            _records.Add(
+                $"transform $-1 -1 {N(c)} {N(s)} 0 {N(-s)} {N(c)} 0 0 0 1 {N(x)} {N(y)} 0 1 {(angle == 0 ? "no_rotate" : "rotate")} no_reflect no_shear #"
+            );
             _records.Add("shell $-1 -1 $-1 $-1 $-1 $-1 $-1 $1 #");
             _records.Add("face $-1 -1 $-1 $-1 $-1 $3 $-1 $-1 forward double out #");
         }
@@ -115,7 +151,9 @@ public static partial class ViewerSamples
             _records.Add($"edge $-1 -1 $-1 ${e + 1} 0 ${e + 2} {N(length)} $-1 ${e + 3} forward @7 unknown #");
             _records.Add($"vertex $-1 -1 $-1 ${e} ${e + 4} #");
             _records.Add($"vertex $-1 -1 $-1 ${e} ${e + 5} #");
-            _records.Add($"straight-curve $-1 -1 $-1 {N(x1)} {N(y1)} {N(z1)} {N(dx / length)} {N(dy / length)} {N(dz / length)} I I #");
+            _records.Add(
+                $"straight-curve $-1 -1 $-1 {N(x1)} {N(y1)} {N(z1)} {N(dx / length)} {N(dy / length)} {N(dz / length)} I I #"
+            );
             _records.Add($"point $-1 -1 $-1 {N(x1)} {N(y1)} {N(z1)} #");
             _records.Add($"point $-1 -1 $-1 {N(x2)} {N(y2)} {N(z2)} #");
         }
@@ -143,7 +181,11 @@ public static partial class ViewerSamples
                 .Append("21800 0 1 0\n")
                 .Append("@33 Autodesk AutoCAD Version 24.0 @17 ASM 218.0.0.1500 NT @24 Tue Jul 06 10:10:52 2010\n")
                 .Append("1 9.9999999999999995e-07 1e-10\n");
-            foreach (var r in _records) sb.Append(r).Append('\n');
+            foreach (var r in _records)
+            {
+                sb.Append(r).Append('\n');
+            }
+
             return sb.Append("End-of-ASM-data").ToString();
         }
     }

@@ -20,22 +20,36 @@ public class DxfShxFontTests
         return Encoding.GetEncoding(number);
     }
 
-    private static byte[] Def(string name, params int[] bytes) => [.. Encoding.ASCII.GetBytes(name), 0, .. bytes.Select(b => (byte)b)];
+    private static byte[] Def(string name, params int[] bytes) =>
+        [.. Encoding.ASCII.GetBytes(name), 0, .. bytes.Select(b => (byte)b)];
 
     /// <summary>"AutoCAD-86 shapes 1.0": 0 numaralı şekil yazı tipi bilgisidir (üst 8, alt 2).</summary>
     private static byte[] Shapes(params (int Number, int[] Bytes)[] shapes)
     {
-        var all = shapes.Prepend((Number: 0, Bytes: new[] { 8, 2, 0, 0 }))
+        var all = shapes
+            .Prepend((Number: 0, Bytes: new[] { 8, 2, 0, 0 }))
             .OrderBy(s => s.Number)
             .Select(s => (s.Number, Def: Def(s.Number == 0 ? "TEST" : "", s.Bytes)))
             .ToArray();
         var b = new List<byte>(Encoding.ASCII.GetBytes("AutoCAD-86 shapes 1.0\r\n\x1A"));
-        void U16(int v) { b.Add((byte)v); b.Add((byte)(v >> 8)); }
+        void U16(int v)
+        {
+            b.Add((byte)v);
+            b.Add((byte)(v >> 8));
+        }
         U16(all.Min(s => s.Number));
         U16(all.Max(s => s.Number));
         U16(all.Length);
-        foreach (var (number, def) in all) { U16(number); U16(def.Length); }
-        foreach (var (_, def) in all) b.AddRange(def);
+        foreach (var (number, def) in all)
+        {
+            U16(number);
+            U16(def.Length);
+        }
+        foreach (var (_, def) in all)
+        {
+            b.AddRange(def);
+        }
+
         return [.. b];
     }
 
@@ -43,7 +57,11 @@ public class DxfShxFontTests
     private static byte[] Unifont(params (int Number, int[] Bytes)[] shapes)
     {
         var b = new List<byte>(Encoding.ASCII.GetBytes("AutoCAD-86 unifont 1.0\r\n\x1A"));
-        void U16(int v) { b.Add((byte)v); b.Add((byte)(v >> 8)); }
+        void U16(int v)
+        {
+            b.Add((byte)v);
+            b.Add((byte)(v >> 8));
+        }
         var count = shapes.Length + 1;
         b.AddRange(BitConverter.GetBytes(count));
         var info = Def("UNITEST", 8, 2, 0, 0, 0, 0);
@@ -65,7 +83,8 @@ public class DxfShxFontTests
     // S yerine basit bir çizgi: sağa 6.
     private static readonly int[] S = [0x60, 0];
 
-    private static ShxGlyph Glyph(int[] bytes, int number = 'A') => ShxFont.Read(Shapes((number, bytes)))!.Glyph(number)!;
+    private static ShxGlyph Glyph(int[] bytes, int number = 'A') =>
+        ShxFont.Read(Shapes((number, bytes)))!.Glyph(number)!;
 
     private static (double X, double Y) Last(ShxGlyph g) => (g.Strokes[^1][^2], g.Strokes[^1][^1]);
 
@@ -85,10 +104,19 @@ public class DxfShxFontTests
         // Ölçek: 2'ye böl, yukarı 8 (= 4), 3 ile çarp, sağa 2 (= 3).
         Assert.Equal([0.0, 0, 0, 4, 3, 4], Assert.Single(Glyph([3, 2, 0x84, 4, 3, 0x20, 0]).Strokes));
         // 8: (-3, 5); 9: (2, 0), (0, -2), (0, 0) ile biter.
-        Assert.Equal([0.0, 0, -3, 5, -1, 5, -1, 3], Assert.Single(Glyph([8, 0xFD, 5, 9, 2, 0, 0, 0xFE, 0, 0, 0]).Strokes));
+        Assert.Equal(
+            [0.0, 0, -3, 5, -1, 5, -1, 3],
+            Assert.Single(Glyph([8, 0xFD, 5, 9, 2, 0, 0, 0xFE, 0, 0, 0]).Strokes)
+        );
         // Konum saklanır, yukarı çizilir, saklanan konuma dönülür (yeni çizgi), sağa çizilir.
         var saved = Glyph([5, 0x84, 6, 0x40, 0]);
-        Assert.Equal([[0.0, 0, 0, 8], [0.0, 0, 4, 0]], saved.Strokes);
+        Assert.Equal(
+            [
+                [0.0, 0, 0, 8],
+                [0.0, 0, 4, 0],
+            ],
+            saved.Strokes
+        );
         Assert.Equal(4, saved.Advance);
     }
 
@@ -121,7 +149,8 @@ public class DxfShxFontTests
     {
         // Belgedeki örnek: yarıçap 3, 55°'den 170°'ye: 11,(56,199,0,3,013).
         var g = Glyph([11, 56, 199, 0, 3, 0x13, 0]);
-        double a0 = 45 + 56 * 45.0 / 256, a1 = 135 + 199 * 45.0 / 256;
+        double a0 = 45 + 56 * 45.0 / 256,
+            a1 = 135 + 199 * 45.0 / 256;
         static double Rad(double d) => d * Math.PI / 180;
         var (cx, cy) = (-3 * Math.Cos(Rad(a0)), -3 * Math.Sin(Rad(a0)));
         var (x, y) = Last(g);
@@ -163,8 +192,8 @@ public class DxfShxFontTests
         var font = ShxFont.Read(Shapes((127, [0x10, 0]), (128, [0x20, 0]), (129, [0x30, 0]), (' ', [2, 0x50, 0])))!;
         Assert.Equal(1, font.Glyph(new Rune('°'), Turkish)!.Advance);
         Assert.Equal(2, font.Glyph(new Rune('±'), Turkish)!.Advance);
-        Assert.Equal(3, font.Glyph(new Rune('Ø'), Turkish)!.Advance);        // %%c
-        Assert.Equal(5, font.Glyph(new Rune(' '), Turkish)!.Advance);   // bölünmez boşluk: boşluk
+        Assert.Equal(3, font.Glyph(new Rune('Ø'), Turkish)!.Advance); // %%c
+        Assert.Equal(5, font.Glyph(new Rune(' '), Turkish)!.Advance); // bölünmez boşluk: boşluk
     }
 
     [Fact]
@@ -172,8 +201,8 @@ public class DxfShxFontTests
     {
         var font = ShxFont.Read(Unifont(('S', S), (0x015E, [7, 0, 'S', 2, 0x8C, 1, 0x1C, 0]), (0x2205, [0x70, 0])))!;
         Assert.Equal(("UNITEST", 8.0, true), (font.Name, font.Above, font.Unicode));
-        Assert.Equal(2, font.Glyph(new Rune('Ş'), Western)!.Strokes.Count);   // kod sayfasından bağımsız
-        Assert.Equal(7, font.Glyph(new Rune('Ø'), Western)!.Advance);         // çap U+2205
+        Assert.Equal(2, font.Glyph(new Rune('Ş'), Western)!.Strokes.Count); // kod sayfasından bağımsız
+        Assert.Equal(7, font.Glyph(new Rune('Ø'), Western)!.Advance); // çap U+2205
     }
 
     [Fact]
@@ -181,10 +210,10 @@ public class DxfShxFontTests
     {
         Assert.Null(ShxFont.Read(Encoding.ASCII.GetBytes("AutoCAD-86 bigfont 1.0\r\n\x1A\0\0\0\0")));
         Assert.Null(ShxFont.Read(Encoding.ASCII.GetBytes("not a font")));
-        Assert.Null(ShxFont.Read(Encoding.ASCII.GetBytes("AutoCAD-86 shapes 1.0\r\n\x1A\x01")));     // kısa
+        Assert.Null(ShxFont.Read(Encoding.ASCII.GetBytes("AutoCAD-86 shapes 1.0\r\n\x1A\x01"))); // kısa
         // Yazı tipi bilgisi olmayan şekil dosyası (ltypeshp.shx gibi): okunur ama yazı tipi değildir.
         var shapeFile = Shapes(('L', L));
-        shapeFile[30] = 1;   // 0 numaralı şeklin numarası 1 olur
+        shapeFile[30] = 1; // 0 numaralı şeklin numarası 1 olur
         Assert.Equal((false, 6.0), (ShxFont.Read(shapeFile)!.IsFont, ShxFont.Read(shapeFile)!.Glyph('L')!.Advance));
         // Yarım kalmış tanım: o ana dek çizilen kalır.
         Assert.Single(ShxFont.Read(Shapes(('A', [0x40, 8])))!.Glyph('A')!.Strokes);
@@ -193,16 +222,16 @@ public class DxfShxFontTests
     [Fact]
     public void Drawing_lists_its_shx_fonts_and_characters()
     {
-        const string dxf =
-            "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nSTYLE\n" +
-            "0\nSTYLE\n5\n11\n2\nStandard\n70\n0\n40\n0\n41\n1.0\n50\n0\n3\narial.ttf\n" +
-            "0\nSTYLE\n5\n12\n2\nNOT\n70\n0\n40\n0\n41\n1.0\n50\n0\n3\nROMANS.SHX\n" +
-            "0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n" +
-            "0\nTEXT\n5\nA1\n8\n0\n10\n0\n20\n0\n40\n2\n1\nKAT\n7\nNOT\n" +
-            "0\nTEXT\n5\nA2\n8\n0\n10\n0\n20\n0\n40\n2\n1\nArial\n7\nStandard\n" +
-            "0\nMTEXT\n5\nA3\n8\n0\n10\n0\n20\n0\n40\n2\n71\n1\n1\nab{\\Fsimplex;ÇŞ}\\Pc\n7\nStandard\n" +
-            "0\nENDSEC\n0\nEOF\n";
-        var drawing = DxfParser.Parse(new MemoryStream(Encoding.UTF8.GetBytes(dxf)));
+        const string DxfText =
+            "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nSTYLE\n"
+            + "0\nSTYLE\n5\n11\n2\nStandard\n70\n0\n40\n0\n41\n1.0\n50\n0\n3\narial.ttf\n"
+            + "0\nSTYLE\n5\n12\n2\nNOT\n70\n0\n40\n0\n41\n1.0\n50\n0\n3\nROMANS.SHX\n"
+            + "0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n"
+            + "0\nTEXT\n5\nA1\n8\n0\n10\n0\n20\n0\n40\n2\n1\nKAT\n7\nNOT\n"
+            + "0\nTEXT\n5\nA2\n8\n0\n10\n0\n20\n0\n40\n2\n1\nArial\n7\nStandard\n"
+            + "0\nMTEXT\n5\nA3\n8\n0\n10\n0\n20\n0\n40\n2\n71\n1\n1\nab{\\Fsimplex;ÇŞ}\\Pc\n7\nStandard\n"
+            + "0\nENDSEC\n0\nEOF\n";
+        var drawing = DxfParser.Parse(new MemoryStream(Encoding.UTF8.GetBytes(DxfText)));
         var usage = ShxFont.Usage(drawing);
         Assert.Equal(["romans.shx", "simplex.shx"], usage.Keys.Order());
         Assert.Equal(" /AKT", string.Concat(usage["romans.shx"]));
@@ -216,7 +245,10 @@ public class DxfShxFontTests
         try
         {
             File.WriteAllBytes(Path.Combine(folder, "Simplex.SHX"), Shapes(('L', L)));
-            File.WriteAllBytes(Path.Combine(folder, "bigfont.shx"), Encoding.ASCII.GetBytes("AutoCAD-86 bigfont 1.0\r\n\x1A\0\0"));
+            File.WriteAllBytes(
+                Path.Combine(folder, "bigfont.shx"),
+                Encoding.ASCII.GetBytes("AutoCAD-86 bigfont 1.0\r\n\x1A\0\0")
+            );
             var store = new ShxFontStore(NullLogger<ShxFontStore>.Instance, [Path.Combine(folder, "yok"), folder]);
             Assert.Equal("simplex.shx", store.Find("simplex.shx")!.Value.File);
             // İstenen yok ya da okunamıyor: yedek (simplex).
@@ -226,8 +258,10 @@ public class DxfShxFontTests
             Assert.Equal("simplex.shx", store.Find("../simplex.shx")!.Value.File);
 
             var custom = new ShxFontStore(NullLogger<ShxFontStore>.Instance, [folder], alternate: "yok");
-            Assert.Equal("simplex.shx", custom.Find("romans.shx")!.Value.File);   // ayardaki yedek de yoksa simplex
-            Assert.Null(new ShxFontStore(NullLogger<ShxFontStore>.Instance, [Path.Combine(folder, "yok")]).Find("simplex.shx"));
+            Assert.Equal("simplex.shx", custom.Find("romans.shx")!.Value.File); // ayardaki yedek de yoksa simplex
+            Assert.Null(
+                new ShxFontStore(NullLogger<ShxFontStore>.Instance, [Path.Combine(folder, "yok")]).Find("simplex.shx")
+            );
         }
         finally
         {
