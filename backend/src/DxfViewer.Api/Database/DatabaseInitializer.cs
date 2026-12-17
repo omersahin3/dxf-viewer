@@ -25,10 +25,16 @@ public static class DatabaseInitializer
             log.LogInformation("Veritabanı şeması güncellendi; eklenen sütunlar: {Columns}.", string.Join(", ", added));
         }
 
-        if (config.GetValue("Database:RecreateOnSchemaChange", false)
-            && await db.Database.CanConnectAsync() && await MissingSchemaObjectAsync(db) is { } missing)
+        if (
+            config.GetValue("Database:RecreateOnSchemaChange", false)
+            && await db.Database.CanConnectAsync()
+            && await MissingSchemaObjectAsync(db) is { } missing
+        )
         {
-            log.LogWarning("Veritabanı şeması modelle uyuşmuyor ({Missing} yok); SQLite veritabanı yeniden oluşturuluyor.", missing);
+            log.LogWarning(
+                "Veritabanı şeması modelle uyuşmuyor ({Missing} yok); SQLite veritabanı yeniden oluşturuluyor.",
+                missing
+            );
             await db.Database.EnsureDeletedAsync();
         }
 
@@ -77,8 +83,9 @@ public static class DatabaseInitializer
                     }
 
                     await using var command = connection.CreateCommand();
-                    command.CommandText = $"ALTER TABLE {Quote(table)} ADD COLUMN {Quote(column)} {property.GetColumnType()}"
-                                          + (nullable ? "" : $" NOT NULL DEFAULT {fallback}");
+                    command.CommandText =
+                        $"ALTER TABLE {Quote(table)} ADD COLUMN {Quote(column)} {property.GetColumnType()}"
+                        + (nullable ? "" : $" NOT NULL DEFAULT {fallback}");
                     await command.ExecuteNonQueryAsync();
                     columns.Add(column);
                     added.Add($"{table}.{column}");
@@ -100,8 +107,17 @@ public static class DatabaseInitializer
             return "''";
         }
 
-        return type.IsEnum || type == typeof(bool) || type == typeof(int) || type == typeof(long) || type == typeof(short)
-               || type == typeof(byte) || type == typeof(double) || type == typeof(float) ? "0" : null;
+        return
+            type.IsEnum
+            || type == typeof(bool)
+            || type == typeof(int)
+            || type == typeof(long)
+            || type == typeof(short)
+            || type == typeof(byte)
+            || type == typeof(double)
+            || type == typeof(float)
+            ? "0"
+            : null;
     }
 
     private static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
@@ -144,7 +160,10 @@ public static class DatabaseInitializer
                 }
                 existingTables++;
                 var store = StoreObjectIdentifier.Table(table, entity.GetSchema());
-                var missingColumn = entity.GetProperties().Select(p => p.GetColumnName(store)).FirstOrDefault(c => c is not null && !columns.Contains(c));
+                var missingColumn = entity
+                    .GetProperties()
+                    .Select(p => p.GetColumnName(store))
+                    .FirstOrDefault(c => c is not null && !columns.Contains(c));
                 firstMissing ??= missingColumn is null ? null : $"{table}.{missingColumn}";
             }
             // Modelin hiçbir tablosu yoksa: boş veritabanı (ilk çalıştırma) ya da tamamen eski bir şema.

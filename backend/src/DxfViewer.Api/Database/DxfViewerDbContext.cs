@@ -20,18 +20,32 @@ public class DxfViewerDbContext(DbContextOptions<DxfViewerDbContext> options) : 
         configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcConverter>();
     }
 
-    private sealed class UtcConverter() : ValueConverter<DateTime, DateTime>(
-        v => v.Kind == DateTimeKind.Utc ? v : DateTime.SpecifyKind(v, DateTimeKind.Utc),
-        v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+    private sealed class UtcConverter()
+        : ValueConverter<DateTime, DateTime>(
+            v => v.Kind == DateTimeKind.Utc ? v : DateTime.SpecifyKind(v, DateTimeKind.Utc),
+            v => DateTime.SpecifyKind(v, DateTimeKind.Utc)
+        );
 
-    private sealed class NullableUtcConverter() : ValueConverter<DateTime?, DateTime?>(
-        v => v == null ? v : v.Value.Kind == DateTimeKind.Utc ? v : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc),
-        v => v == null ? v : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc));
+    private sealed class NullableUtcConverter()
+        : ValueConverter<DateTime?, DateTime?>(
+            v =>
+                v == null ? v
+                : v.Value.Kind == DateTimeKind.Utc ? v
+                : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc),
+            v => v == null ? v : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc)
+        );
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Project>().HasMany(x => x.Files).WithOne().HasForeignKey(d => d.ProjectId);
-        modelBuilder.Entity<ProjectFile>().HasIndex(x => new { x.ProjectId, x.Discipline, x.Version });
+        modelBuilder
+            .Entity<ProjectFile>()
+            .HasIndex(x => new
+            {
+                x.ProjectId,
+                x.Discipline,
+                x.Version,
+            });
         modelBuilder.Entity<Markup>().HasIndex(x => x.FileId);
         modelBuilder.Entity<Markup>().HasIndex(x => x.ProjectId);
     }
