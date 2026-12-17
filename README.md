@@ -9,6 +9,7 @@ DXF Workbench is a local web application for design review meetings:
 
 You can run it from source with a single script, or as a single Windows `.exe`.
 
+[![Download for Windows](https://img.shields.io/github/v/release/omersahin3/dxf-workbench?label=download&logo=windows&color=2ea043)](https://github.com/omersahin3/dxf-workbench/releases/latest)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
 ![Angular 22](https://img.shields.io/badge/Angular-22-DD0031)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57)
@@ -22,8 +23,23 @@ You can run it from source with a single script, or as a single Windows `.exe`.
   <img alt="Viewer: a flat plan with a revision cloud, an arrow and a rectangle markup, and the notes panel" src="assets/readme/hero-light.png">
 </picture>
 
+## Download
+
+**[⬇ Download dxf-viewer.exe](https://github.com/omersahin3/dxf-workbench/releases/latest/download/dxf-viewer.exe)**:
+Windows 10 or 11, 64-bit, about 52 MB. Nothing to install, and no .NET or Node.js needed.
+
+1. Download the file and double-click it. The app opens in its own window; closing the window stops it.
+2. The exe is not code-signed, so Windows SmartScreen may say *"Windows protected your PC"* the first time. Choose
+   **More info → Run anyway**. The SHA-256 checksum of the file is on the
+   [release page](https://github.com/omersahin3/dxf-workbench/releases/latest) if you want to check your download.
+3. Two sample projects with synthetic sheets are included, so you can try the viewer, version comparison and notes
+   right away. Create a project and drag your own DXF or PDF sheets into it.
+
+Your data stays on your computer, in `%LOCALAPPDATA%\dxf-viewer`. To remove the app, delete the exe and that folder.
+
 ## Contents
 
+- [Download](#download)
 - [Highlights](#highlights)
 - [Projects and versions](#projects-and-versions)
 - [The viewer](#the-viewer)
@@ -206,7 +222,9 @@ database in `backend/src/DxfViewer.Api/data/viewer`. Two options are available:
 
 ## Desktop package (single exe)
 
-A single-file build for Windows machines that have neither .NET nor Node.js installed:
+A single-file build for Windows machines that have neither .NET nor Node.js installed. A ready-made build is on the
+[Releases](https://github.com/omersahin3/dxf-workbench/releases/latest) page (see [Download](#download)); to build it
+yourself:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\package.ps1                            # → dist\dxf-viewer.exe
@@ -231,8 +249,8 @@ powershell -ExecutionPolicy Bypass -File .\package.ps1 -SampleData <archive.zip>
   - The archive is unpacked on first start, and again whenever an exe with different sample data starts.
   - Existing data is never deleted; it is moved to a `backup-<date>` folder.
   - The archive must be built with the same schema version as the exe.
-- **Real drawings.** The meeting build's sample archive is made from real architectural drawings. They are kept outside
-  the repository (`docs/Örnek Mimari Projeler`, git-ignored). Share that exe only with the people involved.
+- **Real drawings.** An exe built with real project drawings as sample data carries those drawings inside it; share
+  such a build only with the people involved. The exe on the Releases page contains only synthetic sample sheets.
 - **Changing the port.** If port 5180 is taken, write `{ "Urls": "http://localhost:5181" }` to
   `%LOCALAPPDATA%\dxf-viewer\settings.json`.
 
@@ -368,6 +386,4 @@ document, which is kept outside the repository:
 - version comparison (EPYS-0019).
 
 To keep it a focused local tool, the following were removed: login, the application workflow, the rule engine,
-e-signature, reports and administration. The full prototype is on the `dxf-viewer-improvements` branch.
-
-Open items are tracked in [TODO.md](TODO.md) (in Turkish).
+e-signature, reports and administration.
