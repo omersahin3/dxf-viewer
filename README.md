@@ -1,193 +1,373 @@
-# DXF Görüntüleyici
+# DXF Workbench
 
-`docs/Proje Dosya Yönetimi.docx` belgesindeki **projenin önizlenmesi** (EPYS-0017) ve ona bağlı işaretleme (EPYS-0018)
-ile sürüm karşılaştırma (EPYS-0019) senaryolarının çalışan, sade bir prototipi: DXF ve PDF paftalarını tarayıcıda açar,
-sürümlerini nesne düzeyinde karşılaştırır, disiplinleri üst üste gösterir ve paftalara not bırakılmasını sağlar.
-Toplantıda göstermek ya da ekran görüntüsü almak için tek bir exe olarak da paketlenir.
+**View, compare and mark up DXF and PDF/A drawing sheets in the browser, and package DXF drawings into archival PDF/A-3.**
 
-Teknoloji: **.NET 10 (ASP.NET Core) + Angular 22 + SQLite**.
+DXF Workbench is a local web application for design review meetings:
+- Drop a project's sheets in and open them with AutoCAD-level fidelity.
+- See exactly which objects changed between two versions.
+- Overlay disciplines, measure and leave notes. The original files never change.
 
-> Giriş ekranı, başvuru ve iş akışı, otomatik kontrol, e-imza, raporlar ve yönetim paneli bu sürümde yoktur; tam e-PYS
-> prototipi `dxf-viewer-improvements` dalındadır. Yapılanlar ve kalanlar: [TODO.md](TODO.md).
+You can run it from source with a single script, or as a single Windows `.exe`.
 
-## Hızlı başlangıç
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
+![Angular 22](https://img.shields.io/badge/Angular-22-DD0031)
+![SQLite](https://img.shields.io/badge/SQLite-003B57)
+![Windows](https://img.shields.io/badge/desktop-Windows%20exe-0078D4)
 
-Gereksinimler: **.NET 10 SDK** ve **Node.js 20+**.
+> The user interface is in Turkish; there the app is called **DXF Görüntüleyici**. The screenshots use synthetic sample
+> sheets that the test suite generates, not real project data.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.png">
+  <img alt="Viewer: a flat plan with a revision cloud, an arrow and a rectangle markup, and the notes panel" src="assets/readme/hero-light.png">
+</picture>
+
+## Contents
+
+- [Highlights](#highlights)
+- [Projects and versions](#projects-and-versions)
+- [The viewer](#the-viewer)
+- [Version comparison](#version-comparison)
+- [Markup and notes](#markup-and-notes)
+- [PDF/A-3 packager](#pdfa-3-packager)
+- [Getting started](#getting-started)
+- [Desktop package (single exe)](#desktop-package-single-exe)
+- [Configuration](#configuration)
+- [Architecture](#architecture)
+- [Development](#development)
+- [Background](#background)
+
+## Highlights
+
+- **Faithful DXF rendering.** Supports blocks, dimensions, hatches and gradients, complex linetypes, lineweights,
+  transparency, true color, SHX fonts and MTEXT formatting. Also draws AutoCAD tables, pasted Excel (OLE) objects, ACIS
+  regions and solids, draw order and paper space layouts.
+- **Object-level version comparison.** Added, deleted and changed objects are matched by their AutoCAD handles, and
+  you can step through the change areas one by one.
+- **Markup and notes.** Revision clouds, arrows, rectangles, freehand, text, dimensions and more. Notes are stored
+  separately, so the drawing file is never modified.
+- **Discipline overlay.** The architectural, structural, electrical and mechanical sheets of a project can be shown on
+  top of each other, each in its own color.
+- **Measurement.** Distance and area, with object snap to endpoints, midpoints, centers and intersections.
+- **PDF/A-3 with an embedded DXF.** A PDF that carries its DXF opens as that DXF. A packager that runs entirely in the
+  browser creates such files.
+- **Large drawings.** A streaming parser, background preparation and a compressed on-disk cache let drawings over
+  100 MB with hundreds of layers open in seconds.
+- **Single exe.** The target machine needs neither .NET nor Node.js.
+
+## Projects and versions
+
+![Projects page with the packager card and two projects](assets/readme/projects.png)
+
+Create a project, then drag DXF or PDF sheets onto its page. You can drop several files at once, up to 2 GB each.
+
+- **Discipline** comes from the file name prefix. Any other prefix is filed as *Diğer* (Other).
+
+  | Prefix | Discipline |
+  |---|---|
+  | `MIM-` | Architectural (Mimari Proje) |
+  | `VAZ-` | Site plan (Vaziyet Planı) |
+  | `STA-` | Structural (Statik Proje) |
+  | `ELK-` | Electrical (Elektrik Projesi) |
+  | `MEK-` | Mechanical (Mekanik Tesisat Projesi) |
+  | `APL-` | Setting-out sketch (Aplikasyon Krokisi) |
+
+- **New versions.** Add a suffix such as `-R1`, `-R2`, `-Revize`, `_rev2` or `(Revize)` to the file name, for example
+  `MIM-01.pdf` → `MIM-01-R1.pdf`. The earlier version is kept and appears under *Eski sürümleri göster* (show old
+  versions).
+- **PDF with an embedded DXF.** If a PDF contains exactly one DXF, the DXF is extracted and the sheet opens as a
+  drawing. Otherwise the file is shown as a PDF, and the upload says why. Broken DXF files and other file types are
+  rejected.
+- **File list.** Files are listed newest first. **Karşılaştır** (Compare) next to a sheet compares its last two
+  versions in one click.
+
+![Project page: drop zone and the list of sheets with versions](assets/readme/project.png)
+
+## The viewer
+
+The **toolbar** contains:
+- DXF/PDF switch and pan.
+- **Distance** and **area** measurement.
+- **Info**: properties of the clicked object, such as its type, block, layer, color, linetype, lineweight,
+  transparency, length, area and AutoCAD handle. The object is picked on the server against the full drawing.
+- **Markup** tools.
+- Object **snap**, which F3 turns on and off.
+- Zoom and fit, the lineweight toggle, the comparison picker and full screen.
+
+The **side panel** holds:
+- disciplines to overlay,
+- the sheet list,
+- layers,
+- notes.
+
+Older versions open from the version picker under the file name.
+
+| Lines and colors | Hatches and fills | Blocks, dimensions and tables |
+|---|---|---|
+| ![Linetypes, lineweights, polyline widths, the ACI palette and transparency](assets/readme/render-lines.png) | ![Hatch patterns, islands, gradients, WIPEOUT and draw order](assets/readme/render-fills.png) | ![Blocks, dimensions, arc length and jogged radius dimensions, leaders, ACAD_TABLE and an OLE table](assets/readme/render-blocks.png) |
+
+<details>
+<summary><b>What the renderer supports</b></summary>
+
+| Area | Support |
+|---|---|
+| Geometry | Lines, arcs, circles, ellipses, polylines with bulges and widths (constant or per-vertex, tapering along arcs), SPLINE, SOLID, WIPEOUT |
+| Blocks | INSERT: rotated, mirrored, scaled, nested and arrays. Attributes (ATTRIB), with layer 0 and BYBLOCK inheritance |
+| Dimensions and leaders | DIMENSION, including arc length and jogged radius. LEADER, with the dimension style's arrow size and block. MULTILEADER |
+| Hatches | Solid fill, and PAT pattern families with dashes and dots, clipped to the boundary with islands left empty. AutoCAD's nine gradients. A pattern too dense on screen is drawn as a translucent fill, as AutoCAD shows it from afar |
+| Text | TrueType family mapping, with misspelled family names corrected. AutoCAD SHX fonts. Width factor, backward and upside-down text. MTEXT paragraphs (alignment, indents, tab stops), inline format codes (`\H`, `\W`, `\f`, `\C`, `\L`, `\O`, `\K`, `\Q`, `\T`, `\A`), stacked fractions (`\S`) and true color (`\c`) |
+| Styling | 256-color ACI palette and 24-bit true color. Transparency per entity, layer and block. Linetypes, including complex ones with shapes and text, with `$LTSCALE`. Lineweights, following `$LWDISPLAY` and switchable with **Kalınlık** |
+| Special objects | AutoCAD tables (ACAD_TABLE). Pasted Excel tables (OLE2FRAME), drawn from their embedded preview on a white background as in AutoCAD. REGION, 3DSOLID and BODY edges, from binary ACIS (2013 and later) or encoded SAT text (2000–2010) |
+| Draw order | SORTENTSTABLE: a later fill covers what lies beneath it, while batched drawing is kept for objects that do not overlap |
+| Layouts | Model and layout tabs. Viewports show the model scaled, rotated and clipped to a rectangle or polygon, with layers frozen per viewport and `$PSLTSCALE`. In layouts, measurement works in paper units |
+| Encodings | Turkish code page (`ANSI_1254`) in pre-2007 files, and `\U+XXXX` escapes |
+| PDF | PDF sheets are shown page by page, with notes per page. A PDF with an embedded DXF can switch between the DXF and PDF views |
+
+</details>
+
+## Version comparison
+
+![Comparison of two versions of a flat plan: changed room names, a moved wall, a deleted wardrobe and an added balcony](assets/readme/compare.png)
+
+- **Choosing what to compare.** Pick any other DXF in the project from the **Karşılaştır** list, or use the button in
+  the file list to compare a sheet with its previous version.
+- **Matching objects.** Objects are matched by their AutoCAD handles and shown as:
+  - **added** (green),
+  - **deleted** (red, dashed),
+  - **changed** (orange).
+
+  In a changed block, only the part that differs is highlighted. Small drifts caused by re-saving the file are
+  tolerated.
+- **Small text.** Changed text too small to read gets its block painted, so a change such as a new project name stands
+  out even when zoomed out.
+- **The diff panel** counts each kind of change, turns each kind on and off, and steps through the change areas.
+
+## Markup and notes
+
+- **Tools.** Pin note, line, polyline, rectangle, circle, revision cloud, arrow, freehand, text, dimension and object
+  highlight, in any color.
+- **Following up.** A note can get a response (*Açıklama yaz*), and it can be resolved or reopened. Notes left on
+  earlier versions stay visible.
+- **Disciplines.** When disciplines are overlaid, a new note belongs to the selected discipline.
+- **Storage.** Notes are stored in the database. The DXF and PDF files are never modified; their SHA-256 is recorded at
+  upload.
+
+## PDF/A-3 packager
+
+![The DXF to PDF/A-3 packager](assets/readme/packager.png)
+
+The packager is a standalone page at `/tools/dxf-pdfa.html`. It opens in a new tab from the card on the home page.
+- Everything runs in the browser, so the files never leave the computer.
+- It needs no server and no internet connection.
+
+**Paketle (Package)** converts DXF files to PDF/A-3b:
+- The DXF is embedded losslessly, as an associated source file.
+- The drawing is printed sheet by sheet or on a single page, fitted to the paper or at true scale.
+- DXF layers become PDF layers.
+- After each PDF is written, the DXF is extracted from it again and compared with the original by SHA-256.
+- Several files can be downloaded together as a ZIP.
+
+**Kontrol et (Check)** verifies that the DXF inside a PDF is byte-for-byte identical to an original. It also shows the
+drawing differences between two DXF files.
+
+PDFs made from real architectural projects, with up to 103 MB of DXF, passed veraPDF as PDF/A-3b. The viewer then
+opened them from their embedded DXF.
+
+The printed page is a simplified rendering: text uses the packager's own stroke font, and OLE objects are not printed.
+This does not affect the viewer, which always opens the original embedded DXF.
+
+## Getting started
+
+Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.js](https://nodejs.org) (developed with
+Node 24).
 
 ```powershell
+git clone https://github.com/omersahin3/dxf-workbench.git
+cd dxf-workbench
 powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
-Ardından tarayıcıda **http://localhost:5080** adresini açın. İlk çalıştırmada `backend/src/DxfViewer.Api/data/viewer`
-klasöründe boş bir SQLite veritabanı oluşturulur; örnek mimari projeler masaüstü paketinde gelir (aşağıda). Baştan
-başlamak için `.\start.ps1 -Reset` (yalnızca `data/viewer` silinir). Modele yeni sütun eklendiğinde var olan veritabanına sütun
-veri korunarak eklenir; eklenemeyen bir değişiklikte veritabanı yeniden oluşturulur (`Database:RecreateOnSchemaChange`;
-Development ortamında ve masaüstü paketinde açık).
+`start.ps1` builds the UI and starts the app at **http://localhost:5080**. On the first run it creates an empty SQLite
+database in `backend/src/DxfViewer.Api/data/viewer`. Two options are available:
+- `-SkipUiBuild` reuses the last UI build.
+- `-Reset` deletes `data/viewer` and starts from scratch.
 
-### Kullanım
-
-1. **Projeler** sayfasında bir proje oluşturun.
-2. DXF ya da PDF paftalarını proje sayfasındaki alana sürükleyin (birden çok dosya, dosya başına 2 GB'a kadar).
-   - **Disiplin** dosya adının önekinden belirlenir: `MIM-`, `VAZ-`, `STA-`, `ELK-`, `MEK-`, `APL-`; tanınmayan önek "Diğer".
-   - Aynı paftanın **yeni sürümü** için adın sonuna `-R1`, `-R2`, `-Revize`, `_rev2`, `(Revize)` gibi bir ek koyun:
-     `MIM-01.pdf` → `MIM-01-R1.pdf`. Önceki sürüm saklanır, "Eski sürümleri göster" ile listelenir.
-   - PDF'in içinde tek bir DXF varsa çıkarılır ve pafta DXF olarak açılır; yoksa PDF olarak gösterilir ve nedeni
-     yüklemede bildirilir. Bozuk DXF ve DXF/PDF dışındaki dosyalar reddedilir.
-3. **Görüntüle** ile çizimi açın; **Karşılaştır** son iki sürümün farkını gösterir. Görüntüleyicide disiplinleri üst
-   üste açın, ölçün, işaretleyip not bırakın; notlara açıklama yazılır ve not kapatılır.
-
-Giriş yoktur; notlara ve yüklemelere bilgisayardaki kullanıcı adı yazılır (`Viewer:UserName` ayarıyla değiştirilebilir).
-Uygulama yalnızca kendi bilgisayarından açılır: `localhost` dışındaki adlarla gelen istekler reddedilir ve veri
-değiştiren API istekleri arayüzün eklediği `X-Dxf-Viewer` başlığını taşımalıdır (başka bir sitenin sayfası tarayıcı
-üzerinden yükleme ya da silme yapamaz). Ağda paylaşmak için tasarlanmamıştır.
-
-| Adres | İçerik |
+| URL | |
 |---|---|
-| http://localhost:5080 | Uygulama |
-| http://localhost:5080/api/health | Sağlık kontrolü |
-| http://localhost:5080/tools/dxf-pdfa.html | DXF → PDF/A-3 paketleyici (aşağıda) |
+| http://localhost:5080 | The app |
+| http://localhost:5080/api/health | Health check |
+| http://localhost:5080/tools/dxf-pdfa.html | PDF/A-3 packager |
 
-### Masaüstü paketi (tek exe)
+**Security model.** The app is meant to run on your own computer and is not designed to be shared over a network.
+- **No login.** Notes and uploads are recorded under the Windows user name; `Viewer:UserName` overrides it.
+- **Localhost only.** The app answers only requests addressed to `localhost`.
+- **Request header.** Every API request that changes data must carry the `X-Dxf-Viewer` header, which the UI adds. This
+  means another website cannot upload or delete through your browser.
 
-.NET veya Node kurulu olmayan bir Windows bilgisayarda çalışan tek dosyalık sürüm:
+## Desktop package (single exe)
+
+A single-file build for Windows machines that have neither .NET nor Node.js installed:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\package.ps1                           # → dist\dxf-viewer.exe
-powershell -ExecutionPolicy Bypass -File .\package.ps1 -SampleData <arşiv.zip>   # örnek veri gömülü
+powershell -ExecutionPolicy Bypass -File .\package.ps1                            # → dist\dxf-viewer.exe
+powershell -ExecutionPolicy Bypass -File .\package.ps1 -SampleData <archive.zip>  # with sample data embedded
 ```
 
-- `dxf-viewer.exe` çift tıklanınca konsol penceresi açılmaz; görüntüleyici **http://localhost:5180** adresinde, adres çubuğu
-  olmayan kendi penceresinde açılır (Edge uygulama modu; Edge yoksa Chrome). Pencere kapanınca uygulama da kapanır. İkisi de
-  yoksa varsayılan tarayıcı açılır ve kapatmak için bir ileti kutusu gösterilir. Uygulama açıkken exe'yi yeniden
-  çalıştırmak yalnızca yeni bir pencere açar.
-- Arayüz, ayarlar ve .NET çalışma zamanı exe'nin içindedir; exe'nin yanında başka dosya yoktur.
-- Kullanıcının `%LOCALAPPDATA%\dxf-viewer` klasöründe tutulanlar: veritabanı (`viewer.db`), yüklenen dosyalar (`files`), çizim
-  önbelleği (`cache`), pencerenin tarayıcı profili (`browser`) ve sunucu günlüğü (`dxf-viewer.log`). Klasör `DXF_VIEWER_DATA` ortam
-  değişkeniyle değiştirilebilir. Örnek verilere dönmek için uygulamayı kapatıp `viewer.db*` dosyalarını ve `files`, `cache`
-  klasörlerini silin.
-- `-SampleData` ile verilen arşiv (`viewer.db` ve `files/…`) exe'ye gömülür; veri klasöründe bu arşivle kurulmuş bir
-  veritabanı yokken (ilk açılış ya da örnek verisi değişmiş yeni bir exe) oraya çıkarılır ve çizimler arka planda
-  hazırlanır. Klasördeki önceki veriler silinmez, `backup-<tarih>` klasörüne taşınır. Arşiv exe ile aynı şema sürümünde
-  üretilmelidir. Arşiv verilmezse exe boş bir proje listesiyle açılır.
-- Toplantı için hazırlanan exe yalnızca örnek mimari projeleri (`docs/Örnek Mimari Projeler`, git dışı) içerir:
-  **Örnek Mimari Projeler** özgün DXF dosyaları, **Örnek Mimari Projeler (PDF/A)** aynı çizimlerin içine DXF gömülü
-  PDF/A-3b halleridir (veraPDF ile doğrulandı; yazı tipi gömülü, renkler CalGray, DXF ilişkili dosya olarak). İkisinde de `UYGULAMA_GK BLOK (B+Z+5)-Revize` aynı paftanın 2. sürümüdür (karşılaştırma) ve iki
-  not vardır. Gerçek çizimleri içerdiği için yalnızca ilgili kişilerle paylaşın. Arşiv
-  `docs/Örnek Mimari Projeler/tutorial/kayit/ornek-veri.py` ile üretilir (yerel, git dışı).
-- Port doluysa `%LOCALAPPDATA%\dxf-viewer\settings.json` dosyasına `{ "Urls": "http://localhost:5181" }` yazın.
+- **Starting.** Double-clicking `dxf-viewer.exe` opens no console. The app runs at **http://localhost:5180** in its own
+  window without an address bar, in Edge app mode or in Chrome if Edge is missing. Closing the window stops the app.
+  - If neither browser is installed, the default browser opens and a message box offers to stop the app.
+  - Starting the exe again while it is running only opens a new window.
+- **Contents.** The UI, the settings and the .NET runtime are all inside the exe.
+- **Data.** Everything is kept in `%LOCALAPPDATA%\dxf-viewer`:
+  - `viewer.db`: the database,
+  - `files`: uploaded files,
+  - `cache`: the drawing cache,
+  - `browser`: the window's browser profile,
+  - `dxf-viewer.log`: the server log.
 
-## Görüntüleyici özellikleri
+  The `DXF_VIEWER_DATA` environment variable points the app to a different folder. To start over, close the app and
+  delete `viewer.db*`, `files` and `cache`.
+- **Sample data.** `-SampleData` embeds an archive that holds `viewer.db` and `files/…`.
+  - The archive is unpacked on first start, and again whenever an exe with different sample data starts.
+  - Existing data is never deleted; it is moved to a `backup-<date>` folder.
+  - The archive must be built with the same schema version as the exe.
+- **Real drawings.** The meeting build's sample archive is made from real architectural drawings. They are kept outside
+  the repository (`docs/Örnek Mimari Projeler`, git-ignored). Share that exe only with the people involved.
+- **Changing the port.** If port 5180 is taken, write `{ "Urls": "http://localhost:5181" }` to
+  `%LOCALAPPDATA%\dxf-viewer\settings.json`.
 
-Tarayıcı içi DXF görüntüleyici (kaydırma/yakınlaştırma, **tam ekran**, **sürüm seçici** (arşiv sürümünü açma), katman aç/kapat, mesafe ve **alan ölçümü** (**nesneye yakalama**: uç nokta, orta nokta, merkez, kesişim; F3 ile aç/kapa), **tıklanan nesnenin özellikleri** (tür, blok, katman, renk, çizgi tipi ve kalınlığı, saydamlık, uzunluk, alan, AutoCAD tanıtıcısı; seçim sunucuda tam çizimde), **işaretleme araçları** (not, çizgi, çoklu çizgi, dikdörtgen, daire, revizyon bulutu, ok, serbest çizim, metin, ölçü ve nesne vurgulama, renk seçimi; nota açıklama yazılır, not kapatılır; orijinal dosya değişmez), önceki sürümlerin notları, **nesne düzeyinde sürüm karşılaştırma** (aynı paftanın sürümleri ya da projedeki herhangi iki DXF; AutoCAD tanıtıcılarıyla eklenen/silinen/değişen nesneler, değişen blokta yalnızca farklı kısım, yeniden kaydetme kaymalarına tolerans, değişiklik alanları arasında gezinme; dosya listesinden son iki sürümü tek tıkla karşılaştırma), **kat planı/pafta listesi**, **kağıt alanı düzenleri** (Model ve düzen sekmeleri; kâğıt, antet ve notlar; görünüm pencerelerinde modelin ölçekli, döndürülmüş ve dikdörtgen ya da çokgen sınıra kırpılmış çizimi, pencerede dondurulan katmanlar, `$PSLTSCALE`; düzende ölçüm kâğıt biriminde, aynı penceredeki noktalarda modeldeki karşılığıyla; bilgi aracı kâğıttaki ya da pencerenin gösterdiği nesneyi seçer), **disiplinleri üst üste açma**: aynı projenin mimari, statik, elektrik ve mekanik çizimleri her biri kendi renginde, ayarlanabilir saydamlıkla ve ayrı ayrı açılıp kapatılarak; işaretleme seçilen disipline bırakılır), bloklar (INSERT, iç içe ve dizi; DIMENSION, yay uzunluğu ve kırık yarıçap ölçüleri; AutoCAD tabloları ACAD_TABLE), taramalar (HATCH; tam dolgu ve desen çizgileri: PAT tanımındaki çizgi aileleri, kesik ve noktalarıyla, sınıra kırpılarak, adalar boş; blokta döndürülüp ölçeklenerek ve aynalanarak; desen ekranda çok sıksa alan yarı saydam doldurulur, AutoCAD'de de uzaktan dolu görünür; degrade dolgular: AutoCAD'in dokuz degradesi iki rengiyle, açısı ve ortalanmamışlığıyla), SOLID, SPLINE, öncü (LEADER; ölçü stilinin ok boyu ve bloğuyla) ve çoklu öncü (MULTILEADER), örtü (WIPEOUT), bölge ve katılar (REGION, 3DSOLID: AutoCAD 2013 ve sonrasında ACDSDATA bölümündeki ikili ACIS verisinden, 2000–2010 dosyalarında kaydın içindeki şifreli SAT metninden kenarlar), OLE nesneleri (yapıştırılmış Excel tabloları: gömülü önizleme resmindeki dolgu, kenarlık ve yazılar, AutoCAD'deki gibi beyaz zeminde) ve AutoCAD çizim sırası (SORTENTSTABLE; sonra gelen dolgu altındaki çizgi ve yazıları örter, toplu çizim örtüşmeyen nesnelerde korunur), yazılarda genişlik çarpanı (TEXT, stil ve MTEXT `\W`), büyük harf yüksekliğine göre boyut (MTEXT `\H` dahil) ve yazı tipi eşlemesi (stildeki aile adı ve kalın/italik, yazı tipi dosyası, MTEXT `\f`/`\F`; yanlış yazılmış aile adları en yakın aileye düzeltilir; AutoCAD'in SHX çizgi yazı tipleri sunucudaki yazı tipi dosyalarından, yoksa yedeğiyle), ters ve baş aşağı yazılar (TEXT/ATTRIB bayrakları, aynalanmış bloklardaki yazılar), MTEXT paragraf biçimi (hiza, ilk satır/asılı, sol ve sağ girinti, sekme durakları; `\pxqc;`, `\pxi-5,l5;` gibi kodlar sonraki paragraflara geçer; genişletilmiş `\px` biçiminde girinti ve duraklar yazı yüksekliğinin katı, eski `\p` biçiminde çizim birimi) ve sekmeler (`^I`; kendi durağı yoksa sütunun sol kenarından ölçülen, yazı yüksekliğinin 4 katı aralıklı varsayılan duraklar), yazının ortasındaki biçim kodları (MTEXT `\H`, `\W`, `\f`, `\C`, `\L`/`\O`/`\K`, `\Q`, `\T`, `\A`, yığılmış kesir ve toleranslar `\S`; TEXT `%%u`/`%%o`: gerçek renk `\c`; her bölüm kendi yüksekliği, yazı tipi, rengi ve çizgileriyle), çizgi tipleri (LTYPE desenleri; nesnenin, katmanın ya da bloğun çizgi tipi, `$LTSCALE`, nesne ve blok ölçeği; desen ekranda çok sıksa ya da nesne bir desenden kısaysa düz çizilir; karmaşık çizgi tiplerinin şekil ve yazıları boşluklara, çizginin yönünde: ltypeshp.shx yoksa standart şekillerin karşılıklarıyla, ör. BATTING yalıtım kıvrımları), çizgi kalınlıkları (nesnenin, katmanın ya da bloğun kalınlığı, `$LWDEFAULT`; AutoCAD model alanındaki gibi ekranda sabit genişlikte, 0,25 mm ≈ 1 piksel; çizimin `$LWDISPLAY` ayarıyla açılır, **Kalınlık** düğmesiyle açılıp kapanır), çoklu çizgi genişliği (sabit genişlik ve köşe başına başlangıç/bitiş genişliği; dolu bant olarak, yaylar boyunca sivrilerek, köşelerde sivri birleşerek, blok ölçeğiyle büyüyerek; ok uçları ve eğik ölçü işaretleri), elips ve bulge yayları, 256 renkli ACI paleti ve gerçek renk (nesnenin, katmanın, bloğun ve MULTILEADER parçalarının 24 bit rengi; olduğu gibi gösterilir, yalnızca zeminle neredeyse aynı siyah ya da beyaz ters çevrilir), saydamlık (nesnenin, katmanın ve "bloğa göre" bloğun saydamlığı; çizgi, dolgu, tarama deseni, yazı ve noktalara uygulanır, örtüler opak kalır), eski dosyalarda Türkçe kod sayfası (ANSI_1254, `\U+XXXX`); yüzlerce MB'lık çizimler için akışlı ayrıştırma, **yükleme sonrası arka planda hazırlama** (süreç içi kuyruk; üretimde RabbitMQ işçisi), ayrıştırılmış çizimin diskte sıkıştırılmış ikili kaydı (`data/viewer/cache`; sunucu yeniden başlasa da yeniden ayrıştırılmaz), bellek önbelleği ve görünür alana göre ölçeğe uygun ayrıntıyla yükleme; PDF pafta görüntüleme ve sayfa bazlı notlar; gömülü DXF'i olan PDF'te **DXF ↔ PDF görünüm geçişi** (DXF açılamazsa PDF gösterilir ve nedeni bildirilir; iki görünümün notları ayrı)
+## Configuration
 
-## DXF → PDF/A-3 paketleyici
+| Setting | Default | Purpose |
+|---|---|---|
+| `Urls` | `http://localhost:5080` (exe: `5180`) | Listening address |
+| `ConnectionStrings:DxfViewer` | `Data Source=data/viewer/viewer.db` | SQLite database |
+| `Storage:LocalRoot` | `data/viewer/files` | Uploaded files |
+| `Storage:CacheRoot` | `data/viewer/cache` | Compressed cache of parsed drawings |
+| `Storage:FontsRoot` | `data/fonts` | SHX font folder |
+| `Dxf:FontAlternate` | `simplex`, `romans`, `txt` | Fallback SHX font (AutoCAD's FONTALT) |
+| `Viewer:UserName` | Windows user name | Name recorded on notes and uploads |
+| `Database:RecreateOnSchemaChange` | `false` (on in Development and in the exe) | Recreate the database after a schema change that cannot be applied in place |
+| `Desktop:OpenBrowser` | `true` | Exe only: open the app window on start |
 
-Görüntüleyici paftayı içine DXF gömülü PDF/A'dan açar; bu dosyayı hazırlamak için uygulama yanında tek sayfalık bir
-paketleyici sunar: **http://localhost:5080/tools/dxf-pdfa.html** (ana sayfadaki **DXF → PDF/A-3 paketleyici**
-kartından yeni sekmede açılır). Bütün işlem tarayıcıda yapılır, dosyalar bilgisayardan çıkmaz; sunucu ya da internet gerekmez.
+**Where settings come from.** Paths are relative to `backend/src/DxfViewer.Api`; in the exe they are under
+`%LOCALAPPDATA%\dxf-viewer`. Settings can come from `appsettings.json`, from environment variables such as
+`Storage__LocalRoot`, or from the exe's `settings.json`.
 
-- **Paketle:** DXF dosyaları PDF/A-3b'ye dönüştürülür. DXF belgeye kayıpsız gömülür (kaynak dosya ilişkisiyle),
-  çizim pafta pafta ya da tek sayfa, sığdırılarak ya da gerçek ölçekte, DXF katmanları PDF katmanı olarak basılır.
-  Her PDF üretildikten sonra içindeki DXF geri çıkarılıp SHA-256 özetiyle orijinalle karşılaştırılır. Birden çok
-  dosya ZIP olarak indirilebilir.
-- **Kontrol et:** PDF'in içindeki DXF'in orijinalle bayt bayt aynı olup olmadığı ve iki DXF arasındaki çizim farkı.
+**Schema changes.** When the model gains a new column, the column is added to the existing database and the data is
+kept. The database is recreated only for changes that cannot be applied that way.
 
-Örnek mimari projelerden üretilen PDF'ler veraPDF denetiminden PDF/A-3b olarak geçti ve görüntüleyiciye yüklenince
-gömülü DXF'ten açıldı. Pafta baskısı görüntüleyiciyle birebir aynı değildir: yazılar arşiv uyumu için paketleyicinin
-çizgi yazı tipiyle basılır (SHX yazı tipleri kullanılmaz), OLE nesneleri sayfaya basılmaz; asıl DXF eksiksiz gömülü
-olduğundan görüntüleyici çizimi her zaman özgün DXF'ten açar.
+### SHX fonts
 
-Sayfa kendi başına çalışır (`frontend/public/tools/dxf-pdfa.html`, kendi ayrıştırıcısı ve PDF yazıcısıyla); Angular
-derlemesi onu olduğu gibi `wwwroot/tools` altına kopyalar, masaüstü paketinde exe'nin içindedir. Prettier ve ESLint
-denetimlerinin dışındadır.
+AutoCAD's stroke fonts (`romans.shx`, `simplex.shx`, …) are licensed Autodesk files, so they are not shipped with the
+app.
+- **Adding fonts.** Copy the `.shx` files from an AutoCAD installation's `Fonts` folder into the font folder
+  (`Storage:FontsRoot`; in the exe `%LOCALAPPDATA%\dxf-viewer\fonts`).
+- **AutoCAD on the same computer.** The app also finds the `Fonts` and `Support` folders under
+  `C:\Program Files\Autodesk\*`. The `Support` folder holds `ltypeshp.shx`, the shape file of complex linetypes.
+- **Missing fonts.** If a drawing asks for a font that is not available, `Dxf:FontAlternate` is used. If no SHX font
+  is available at all, text is drawn with the browser's fonts.
+- **Big fonts** are not read.
 
-## Mimari
+## Architecture
 
 ```
 backend/
-  src/DxfViewer.Api/            ASP.NET Core Web API (tek proje); Angular derlemesini wwwroot'tan sunar
-    Controllers/                HTTP uç noktaları: Projects, Files, Markups, Drawings, System (sağlık, disiplinler)
-    Services/                   İş kuralları: proje, dosya, not ve çizim servisleri, dosya deposu, çizim önbelleği ve hazırlık kuyruğu
-    Models/                     Varlıklar (Project, ProjectFile, Markup), disiplinler, istek ve yanıt modelleri (DTO)
-    Database/                   EF Core (SQLite) bağlamı ve veritabanı kurulumu (çalışma verisi ayrıca data/ altında)
-    Dxf/                        DXF/PDF ayrıştırıcılar, karşılaştırma, SHX yazı tipleri, örnek çizimler (ASP.NET ve EF bağımlılığı yok)
-                                DxfParser konularına göre partial dosyalardır (DxfParser.Entities.cs, .Hatch.cs, .MText.cs…);
-                                çizim modeli DxfDrawing.cs, DxfEntity.cs ve DxfGeometry.cs'tedir
-    Hosting/                    Hata yönetimi ve masaüstü paketi
-    Program.cs                  Servis kayıtları ve ara katmanlar
-  tests/DxfViewer.Tests/        xUnit testleri
-frontend/                       Angular 22 (standalone, signal tabanlı, zoneless) arayüz: projeler, proje dosyaları, görüntüleyici
-  src/app/pages/viewer/         Görüntüleyici: viewer (durum, tuval olayları), viewer-toolbar, panels/ (yan panel kartları),
-                                renderer, text, hatch, linetypes (tuvale çizim), snap, markup-shapes ve saf yardımcı modüller
-  public/tools/dxf-pdfa.html    Kendi başına çalışan DXF → PDF/A-3 paketleyici (olduğu gibi sunulur)
-docs/                           Proje Yönetim Planı, Proje Dosya Yönetimi belgesi, DXF görüntüleyici değerlendirme raporu
+  src/DxfViewer.Api/          ASP.NET Core Web API (single project); serves the Angular build from wwwroot
+    Controllers/              HTTP endpoints: Projects, Files, Markups, Drawings, System (health, disciplines)
+    Services/                 Business rules: projects, files, notes, drawings, file store, drawing cache, preparation queue
+    Models/                   Entities (Project, ProjectFile, Markup), disciplines, request and response DTOs
+    Database/                 EF Core (SQLite) context and database setup
+    Dxf/                      DXF/PDF parsers, comparison, SHX fonts, sample drawings (no ASP.NET or EF dependency);
+                              DxfParser is split into partial files by topic (DxfParser.Entities.cs, .Hatch.cs, .MText.cs, …)
+    Hosting/                  Error handling and the desktop package
+    Program.cs                Service registration and middleware
+  tests/DxfViewer.Tests/      xUnit tests
+frontend/                     Angular 22 (standalone components, signals, zoneless)
+  src/app/pages/viewer/       Viewer: state and canvas events, toolbar, side panel cards (panels/),
+                              canvas drawing (renderer, text, hatch, linetypes), snap, markup shapes and pure helpers
+  public/tools/dxf-pdfa.html  Standalone DXF → PDF/A-3 packager, served as is
+assets/readme/                README screenshots
 ```
 
-Controller'lar ince tutulur: isteği alır, servisi çağırır, sonucu döndürür. Kurallar servislerdedir; servislerin
-fırlattığı `BusinessRuleException` 400, `NotFoundException` 404 olarak döner. Hatalı istekler (bozuk JSON, eksik
-parametre ya da dosya) dahil bütün hata yanıtları `{ "message": "…", "status": … }` biçimindedir.
+**Request flow.** Controllers stay thin: they take the request, call a service and return the result. Business rules
+live in the services. A `BusinessRuleException` becomes a 400 response and a `NotFoundException` a 404. Every error
+response, including malformed JSON and missing parameters or files, has the shape `{ "message": "…", "status": … }`.
 
-Kodda adlar (sınıf, metot, alan, API yolu ve yapılandırma anahtarları) İngilizce; açıklamalar ve ekran metinleri Türkçedir.
+**Naming.** Classes, methods, fields, API routes and configuration keys are named in English. Comments and UI text are
+in Turkish.
 
-| Yöntem ve yol | İş |
+| Endpoint | Purpose |
 |---|---|
-| `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/{id}` | Projeler |
-| `GET/POST /api/projects/{id}/files`, `DELETE /api/files/{id}` | Dosyalar (yükleme `multipart/form-data`, alan adı `file`) |
-| `GET /api/files/{id}/content`, `…/embedded-dxf`, `…/dxf`, `…/dxf/entities`, `…/dxf/layouts/{i}`, `…/dxf/fonts`, `POST …/dxf/pick` | Dosya içeriği ve görüntüleyici verisi |
-| `GET /api/files/{id}/compare/{otherId}` | Nesne düzeyinde karşılaştırma |
-| `GET /api/projects/{id}/markups`, `POST /api/files/{id}/markups`, `PATCH/DELETE /api/markups/{id}`, `PUT …/response` | Notlar |
-| `GET /api/disciplines` | Disiplin önekleri ve adları |
+| `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/{id}` | Projects |
+| `GET/POST /api/projects/{id}/files`, `DELETE /api/files/{id}` | Files (upload as `multipart/form-data`, field `file`) |
+| `GET /api/files/{id}/content`, `…/embedded-dxf`, `…/dxf`, `…/dxf/entities`, `…/dxf/layouts/{i}`, `…/dxf/fonts`, `POST …/dxf/pick` | File content and viewer data |
+| `GET /api/files/{id}/compare/{otherId}` | Object-level comparison |
+| `GET /api/projects/{id}/markups`, `POST /api/files/{id}/markups`, `PATCH/DELETE /api/markups/{id}`, `PUT …/response` | Notes |
+| `GET /api/disciplines` | Discipline prefixes and names |
 
-Veriler varsayılan olarak `backend/src/DxfViewer.Api/data/viewer` klasöründedir; `ConnectionStrings:DxfViewer`,
-`Storage:LocalRoot` ve `Storage:CacheRoot` ayarlarıyla değiştirilir. Şema `EnsureCreated` ile modelden oluşturulur.
-Docker imajı (`Dockerfile`) verileri `/data` biriminde tutar.
+**Large drawings.**
+- DXF files are parsed as a stream.
+- After upload, each drawing is prepared in the background by an in-process queue.
+- The parsed drawing is stored on disk as compressed binary, so a server restart does not parse it again.
+- The viewer loads detail that matches the visible area and zoom level.
 
-### SHX yazı tipleri
+**Docker.** A `Dockerfile` is included and keeps its data in the `/data` volume. It has not been verified with the
+current build.
 
-AutoCAD'in çizgi yazı tipleri (romans.shx, simplex.shx…) Autodesk'in lisanslı dosyalarıdır, uygulamayla gelmez.
-Yazıların AutoCAD'deki gibi çizilmesi için kurumun AutoCAD kurulumundaki `Fonts` klasöründen `.shx` dosyaları yazı
-tipi klasörüne kopyalanır: `Storage:FontsRoot` (varsayılan `backend/src/DxfViewer.Api/data/fonts`; masaüstü paketinde
-`%LOCALAPPDATA%\dxf-viewer\fonts`, Docker'da `/data/fonts`). Sunucuda AutoCAD kuruluysa (`C:\Program Files\Autodesk\*\Fonts`) oradakiler de
-bulunur (Support klasörleri de aranır: karmaşık çizgi tiplerinin şekil dosyası ltypeshp.shx oradadır). Çizimin istediği yazı tipi yoksa `Dxf:FontAlternate` (AutoCAD'in FONTALT ayarı; verilmezse simplex, romans,
-txt) kullanılır; hiçbiri yoksa yazılar tarayıcının yazı tipiyle çizilir. Büyük yazı tipleri (bigfont) okunmaz.
-
-## Geliştirme
+## Development
 
 ```powershell
 # Backend (http://localhost:5080)
 cd backend/src/DxfViewer.Api; dotnet run
 
-# Arayüz, anlık yenilemeli (http://localhost:4200, /api istekleri 5080'e yönlenir)
+# UI with live reload (http://localhost:4200; /api requests are proxied to 5080)
 cd frontend; npm start
 
-# Testler (367 birim ve entegrasyon testi: DXF/PDF ayrıştırma, gömülü DXF, karşılaştırma, önbellek ve kuyruk,
-# yükleme ve sürümleme, notlar, şema yükseltme)
+# Tests: 367 unit and integration tests (DXF/PDF parsing, embedded DXF, comparison, cache and queue,
+# upload and versioning, notes, schema upgrades)
 cd backend; dotnet test
 ```
 
-### Kod yazım kuralları
+### Code style
 
-Kurallar depoda tutulur ve derlemede denetlenir; biçimi elle değil araçlar belirler.
+The rules live in the repository and are checked at build time; tools decide the formatting, not people.
 
-- **C#:** Kök `.editorconfig` adlandırma ve stil kurallarını (süslü parantez zorunlu, dosya kapsamlı namespace,
-  `_camelCase` özel alanlar, gereksiz `using` yok) içerir. `backend/Directory.Build.props` .NET çözümleyicilerinin
-  önerilen kurallarını açar ve kod stilini derlemede denetler; derleme uyarısız olmalıdır. Biçimi
-  [CSharpier](https://csharpier.com) belirler (yerel araç, `backend/dotnet-tools.json`).
-- **TypeScript ve Angular şablonları:** [angular-eslint](https://github.com/angular-eslint/angular-eslint) önerilen
-  kuralları ve şablon erişilebilirlik kuralları (`frontend/eslint.config.js`); biçimi Prettier belirler
-  (`frontend/.prettierrc`).
-- Bir kuralın kapatıldığı yerde gerekçesi hemen üstündeki açıklamada yazar.
+- **C#.**
+  - The root `.editorconfig` sets naming and style: braces required, file-scoped namespaces, `_camelCase` private
+    fields, no unnecessary `using`s.
+  - `backend/Directory.Build.props` turns on the recommended .NET analyzer rules and code style checks. The build must
+    have no warnings.
+  - [CSharpier](https://csharpier.com) formats the code. It is a local tool, listed in `backend/dotnet-tools.json`.
+- **TypeScript and Angular templates.**
+  - [angular-eslint](https://github.com/angular-eslint/angular-eslint) checks the recommended rules and the template
+    accessibility rules (`frontend/eslint.config.js`).
+  - Prettier formats the code (`frontend/.prettierrc`).
+- **Exceptions.** Wherever a rule is turned off, a comment right above it explains why.
 
 ```powershell
-# C#: aracı bir kez kur, sonra biçimlendir ya da denetle
+# C#: install the tool once, then format or check
 cd backend; dotnet tool restore
-dotnet csharpier format .      # biçimlendirir
-dotnet csharpier check .       # yalnızca denetler
-dotnet build                   # çözümleyici ve stil uyarıları
+dotnet csharpier format .      # format
+dotnet csharpier check .       # check only
+dotnet build                   # analyzer and style warnings
 
-# Arayüz
+# UI
 cd frontend
 npm run lint                   # angular-eslint
-npm run format                 # Prettier ile biçimlendirir
-npm run format:check           # yalnızca denetler
+npm run format                 # format with Prettier
+npm run format:check           # check only
 ```
+
+## Background
+
+The project started as a working prototype of three scenarios from the *Proje Dosya Yönetimi* requirements
+document, which is kept outside the repository:
+- project preview (EPYS-0017),
+- markup (EPYS-0018),
+- version comparison (EPYS-0019).
+
+To keep it a focused local tool, the following were removed: login, the application workflow, the rule engine,
+e-signature, reports and administration. The full prototype is on the `dxf-viewer-improvements` branch.
+
+Open items are tracked in [TODO.md](TODO.md) (in Turkish).
