@@ -11,6 +11,7 @@ import { Project } from '../core/models';
 @Component({
   selector: 'app-projects',
   imports: [FormsModule, RouterLink, LocalDatePipe],
+  styleUrl: './projects.css',
   template: `
     <div class="page-header">
       <div>
@@ -35,6 +36,42 @@ import { Project } from '../core/models';
         </button>
       </form>
     </div>
+
+    <section class="card tool-card" aria-labelledby="tool-title">
+      <div class="tool-icon" aria-hidden="true">
+        <svg
+          width="32"
+          height="32"
+          viewBox="6.5 6 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M11 8h10l6 6v13a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 10 27V9.5A1.5 1.5 0 0 1 11 8z"
+            stroke-width="1.8"
+          />
+          <path d="M21 8v6h6" stroke-width="1.8" />
+          <path d="M13.5 17.5h6v6h-6zM19.5 20.5h4" stroke-width="1.5" />
+        </svg>
+      </div>
+      <div class="tool-text">
+        <h2 id="tool-title">DXF → PDF/A-3 paketleyici</h2>
+        <p>
+          DXF çizimlerini arşive uygun PDF/A-3 paftalarına dönüştürür. DXF belgenin içine kayıpsız
+          gömülür; üretilen PDF'i bir projeye yükleyince görüntüleyici çizimi ondan açar.
+        </p>
+        <ul class="tool-features">
+          <li>Kayıpsız DXF gömme</li>
+          <li>Pafta pafta, katmanlarıyla</li>
+          <li>SHA-256 ile doğrulama</li>
+          <li>Dosyalar bilgisayardan çıkmaz</li>
+        </ul>
+      </div>
+      <a class="btn primary" href="/tools/dxf-pdfa.html" target="_blank" rel="noopener">
+        Paketleyiciyi aç <span aria-hidden="true">↗</span>
+      </a>
+    </section>
 
     @if (error()) {
       <div class="box error">{{ error() }}</div>

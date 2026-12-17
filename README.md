@@ -83,8 +83,8 @@ Tarayıcı içi DXF görüntüleyici (kaydırma/yakınlaştırma, **tam ekran**,
 ## DXF → PDF/A-3 paketleyici
 
 Görüntüleyici paftayı içine DXF gömülü PDF/A'dan açar; bu dosyayı hazırlamak için uygulama yanında tek sayfalık bir
-paketleyici sunar: **http://localhost:5080/tools/dxf-pdfa.html** (proje sayfasındaki yükleme alanının altında
-bağlantısı var). Bütün işlem tarayıcıda yapılır, dosyalar bilgisayardan çıkmaz; sunucu ya da internet gerekmez.
+paketleyici sunar: **http://localhost:5080/tools/dxf-pdfa.html** (ana sayfadaki **DXF → PDF/A-3 paketleyici**
+kartından yeni sekmede açılır). Bütün işlem tarayıcıda yapılır, dosyalar bilgisayardan çıkmaz; sunucu ya da internet gerekmez.
 
 - **Paketle:** DXF dosyaları PDF/A-3b'ye dönüştürülür. DXF belgeye kayıpsız gömülür (kaynak dosya ilişkisiyle),
   çizim pafta pafta ya da tek sayfa, sığdırılarak ya da gerçek ölçekte, DXF katmanları PDF katmanı olarak basılır.

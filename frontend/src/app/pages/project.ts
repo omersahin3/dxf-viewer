@@ -42,8 +42,11 @@ export class ProjectPage implements OnInit {
   protected editName = '';
 
   protected readonly currentFiles = computed(() => this.files().filter((d) => d.isCurrent));
+  /** Listelenen dosyalar, yeniden eskiye: son yüklenen en üstte. */
   protected readonly shownFiles = computed(() =>
-    this.showOldVersions() ? this.files() : this.currentFiles(),
+    [...(this.showOldVersions() ? this.files() : this.currentFiles())].sort(
+      (a, b) => Date.parse(b.uploadedAt) - Date.parse(a.uploadedAt) || b.id - a.id,
+    ),
   );
   protected readonly oldCount = computed(() => this.files().length - this.currentFiles().length);
   /** Projedeki disiplinler ve güncel pafta sayıları (özet şeridi). */
