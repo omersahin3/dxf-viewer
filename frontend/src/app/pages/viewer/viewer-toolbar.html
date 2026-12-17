@@ -1,0 +1,182 @@
+@if (hasBothViews()) {
+  <div class="group" role="group" aria-label="Görünüm">
+    <button
+      class="btn small"
+      [class.selected]="mode() === 'dxf'"
+      [attr.aria-pressed]="mode() === 'dxf'"
+      [disabled]="!hasDxf()"
+      (click)="viewSwitched.emit('dxf')"
+      title="PDF dosyasına gömülü DXF çizimi"
+    >
+      DXF
+    </button>
+    <button
+      class="btn small"
+      [class.selected]="mode() === 'pdf'"
+      [attr.aria-pressed]="mode() === 'pdf'"
+      (click)="viewSwitched.emit('pdf')"
+      title="PDF pafta"
+    >
+      PDF
+    </button>
+  </div>
+}
+@if (hasDxf() && mode() === 'dxf') {
+  <div class="group" role="group" aria-label="Araçlar">
+    <button
+      class="btn small"
+      [class.selected]="tool() === 'pan'"
+      (click)="toolSelected.emit('pan')"
+      title="Sürükleyerek kaydır, tekerlekle yakınlaştır"
+    >
+      ✋ Gezin
+    </button>
+    <button
+      class="btn small"
+      [class.selected]="tool() === 'measure'"
+      (click)="toolSelected.emit('measure')"
+      title="İki noktaya tıklayarak mesafe ölç"
+    >
+      📏 Mesafe
+    </button>
+    <button
+      class="btn small"
+      [class.selected]="tool() === 'area'"
+      (click)="toolSelected.emit('area')"
+      title="Köşelere sırayla tıklayarak alan ölç; ilk noktaya tıklayarak, çift tıklayarak ya da Enter ile kapat"
+    >
+      ⬠ Alan
+    </button>
+    <button
+      class="btn small"
+      [class.selected]="tool() === 'info'"
+      (click)="toolSelected.emit('info')"
+      title="Tıklanan nesnenin katman ve özellik bilgileri"
+    >
+      ⓘ Bilgi
+    </button>
+    @if (!inLayout()) {
+      <button
+        class="btn small"
+        [class.selected]="tool() === 'markup'"
+        (click)="toolSelected.emit('markup')"
+        title="Hatalı yerleri çizim araçlarıyla işaretle ve not ekle (orijinal dosya değişmez)"
+      >
+        ✏ İşaretle
+      </button>
+    }
+  </div>
+  <div class="group snap-group">
+    <button
+      class="btn small"
+      [class.selected]="snapOn()"
+      [attr.aria-pressed]="snapOn()"
+      (click)="snapToggled.emit()"
+      title="Nesneye yakalama (F3): mesafe, alan ve çizim işaretlemesinde uç nokta, orta nokta, merkez ve kesişime yapışır"
+    >
+      🧲 Yakalama
+    </button>
+    <details class="snap-menu">
+      <summary class="btn small" title="Yakalama türleri" aria-label="Yakalama türleri">▾</summary>
+      <div class="snap-menu-body">
+        @for (s of snapKindList; track s.kind) {
+          <label class="checkbox small"
+            ><input
+              type="checkbox"
+              [checked]="snapKinds().has(s.kind)"
+              (change)="snapKindToggled.emit(s.kind)"
+            />
+            {{ s.label }}</label
+          >
+        }
+      </div>
+    </details>
+  </div>
+  <div class="group">
+    <button class="btn small" (click)="zoomed.emit(1.25)" aria-label="Yakınlaştır">＋</button>
+    <button class="btn small" (click)="zoomed.emit(0.8)" aria-label="Uzaklaştır">－</button>
+    <button class="btn small" (click)="fitRequested.emit()">Sığdır</button>
+    <button
+      class="btn small"
+      [class.selected]="lineweightsShown()"
+      [attr.aria-pressed]="lineweightsShown()"
+      (click)="lineweightsToggled.emit()"
+      title="Çizgi kalınlıklarını göster ya da gizle (AutoCAD'deki LWT düğmesi)"
+    >
+      Kalınlık
+    </button>
+  </div>
+  @if (!inLayout() && (comparableVersions().length > 1 || otherComparables().length)) {
+    <div class="group">
+      <label class="small muted" for="compare-version">Karşılaştır:</label>
+      <select
+        id="compare-version"
+        class="small-select compare-select"
+        [ngModel]="comparisonId()"
+        (ngModelChange)="compared.emit($event)"
+      >
+        <option [ngValue]="null">Yok</option>
+        @if (comparableVersions().length > 1) {
+          <optgroup label="Bu paftanın sürümleri">
+            @for (s of comparableVersions(); track s.id) {
+              @if (s.id !== fileId()) {
+                <option [ngValue]="s.id">v{{ s.version }} – {{ s.fileName }}</option>
+              }
+            }
+          </optgroup>
+        }
+        @if (otherComparables().length) {
+          <optgroup label="Öteki dosyalar">
+            @for (s of otherComparables(); track s.id) {
+              <option [ngValue]="s.id">
+                {{ s.discipline }} · {{ s.fileName
+                }}{{ s.isCurrent ? '' : ' (arşiv, v' + s.version + ')' }}
+              </option>
+            }
+          </optgroup>
+        }
+      </select>
+      @if (comparing()) {
+        <span class="small muted">Karşılaştırılıyor…</span>
+      }
+    </div>
+  }
+}
+<div class="group toolbar-end">
+  <button
+    class="btn small"
+    (click)="fullscreenToggled.emit()"
+    [attr.aria-pressed]="fullscreen()"
+    [title]="fullscreen() ? 'Tam ekrandan çık (Esc)' : 'Çizimi ve paneli tam ekranda göster'"
+  >
+    {{ fullscreen() ? '⤡ Küçült' : '⛶ Tam ekran' }}
+  </button>
+</div>
+@if (tool() === 'markup' && mode() === 'dxf') {
+  <div class="group markup-tools" role="group" aria-label="İşaretleme araçları">
+    @for (t of markupTools; track t.kind) {
+      <button
+        class="btn small"
+        [class.selected]="markupKind() === t.kind"
+        [attr.aria-pressed]="markupKind() === t.kind"
+        (click)="markupKindSelected.emit(t.kind)"
+        [title]="t.label + ': ' + t.hint"
+      >
+        {{ t.icon }} {{ t.short }}
+      </button>
+    }
+    <span class="swatches" role="radiogroup" aria-label="İşaretleme rengi">
+      @for (c of markupColors; track c) {
+        <button
+          class="swatch"
+          role="radio"
+          [attr.aria-checked]="markupColor() === c"
+          [class.selected]="markupColor() === c"
+          [style.background]="c"
+          (click)="markupColor.set(c)"
+          [attr.aria-label]="'Renk ' + c"
+        ></button>
+      }
+    </span>
+  </div>
+}

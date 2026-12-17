@@ -89,10 +89,14 @@ backend/
     Models/                     Varlıklar (Project, ProjectFile, Markup), disiplinler, istek ve yanıt modelleri (DTO)
     Database/                   EF Core (SQLite) bağlamı ve veritabanı kurulumu (çalışma verisi ayrıca data/ altında)
     Dxf/                        DXF/PDF ayrıştırıcılar, karşılaştırma, SHX yazı tipleri, örnek çizimler (ASP.NET ve EF bağımlılığı yok)
+                                DxfParser konularına göre partial dosyalardır (DxfParser.Entities.cs, .Hatch.cs, .MText.cs…);
+                                çizim modeli DxfDrawing.cs, DxfEntity.cs ve DxfGeometry.cs'tedir
     Hosting/                    Hata yönetimi ve masaüstü paketi
     Program.cs                  Servis kayıtları ve ara katmanlar
   tests/DxfViewer.Tests/        xUnit testleri
 frontend/                       Angular 22 (standalone, signal tabanlı, zoneless) arayüz: projeler, proje dosyaları, görüntüleyici
+  src/app/pages/viewer/         Görüntüleyici: viewer (durum, tuval olayları), viewer-toolbar, panels/ (yan panel kartları),
+                                renderer, text, hatch, linetypes (tuvale çizim), snap, markup-shapes ve saf yardımcı modüller
 docs/                           Proje Yönetim Planı, Proje Dosya Yönetimi belgesi, DXF görüntüleyici değerlendirme raporu
 ```
 

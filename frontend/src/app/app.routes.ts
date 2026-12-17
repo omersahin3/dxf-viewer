@@ -19,7 +19,7 @@ export const routes: Routes = [
       {
         path: 'projects/:id/view/:fileId',
         title: 'Pafta · DXF Görüntüleyici',
-        loadComponent: () => import('./pages/viewer').then((m) => m.Viewer),
+        loadComponent: () => import('./pages/viewer/viewer').then((m) => m.Viewer),
       },
     ],
   },

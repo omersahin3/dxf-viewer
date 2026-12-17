@@ -1,4 +1,4 @@
-import type { DxfEntity } from '../core/models';
+import type { DxfEntity } from '../../core/models';
 
 /** Nesneye yakalama türleri: uç nokta, orta nokta, merkez, kesişim. */
 export type SnapKind = 'end' | 'mid' | 'center' | 'intersection';

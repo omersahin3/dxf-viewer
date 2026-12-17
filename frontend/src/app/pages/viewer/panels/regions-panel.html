@@ -1,0 +1,30 @@
+<div class="card-header">
+  <h3>
+    Kat planları <span class="muted">({{ regions().length }})</span>
+  </h3>
+  <button class="btn small ghost" (click)="allShown.emit()">Tümü</button>
+</div>
+@if (regions().length > 8) {
+  <div class="card-body region-filter">
+    <input
+      type="search"
+      [(ngModel)]="filter"
+      placeholder="Kat ara (ör. B BLOK, ZEMIN)"
+      aria-label="Kat planı ara"
+    />
+  </div>
+}
+<ul class="list regions">
+  @for (b of filtered(); track $index) {
+    <li
+      tabindex="0"
+      [class.selected]="selected() === b"
+      (click)="regionSelected.emit(b)"
+      (keydown.enter)="$event.target === $event.currentTarget && regionSelected.emit(b)"
+    >
+      {{ b.name }}
+    </li>
+  } @empty {
+    <li class="muted small">Eşleşen kat planı yok.</li>
+  }
+</ul>

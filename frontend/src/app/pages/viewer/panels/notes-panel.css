@@ -1,0 +1,76 @@
+.notes li {
+  align-items: flex-start;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 16px;
+}
+.notes li:hover {
+  background: var(--panel-2);
+}
+.notes li.resolved {
+  opacity: 0.6;
+}
+.number {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ea580c;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+}
+.resolved .number {
+  background: #64748b;
+}
+.from-previous:not(.resolved) .number {
+  background: #2563eb;
+  outline: 1px dashed #fff;
+  outline-offset: -3px;
+}
+.version-tag {
+  padding: 0 6px;
+  margin-right: 4px;
+  font-size: 11px;
+}
+.previous-notes {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.kind {
+  display: inline-block;
+  min-width: 16px;
+  text-align: center;
+  margin-right: 2px;
+}
+.response {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--brand);
+  background: var(--panel-2);
+  border-radius: 4px;
+}
+.response-edit {
+  margin-top: 6px;
+}
+.link-button {
+  padding: 0;
+  margin-top: 4px;
+  height: auto;
+  color: var(--brand);
+}
+.note-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.discipline-tag {
+  background: transparent;
+  border: 1px solid;
+  padding: 0 5px;
+  margin-right: 2px;
+  font-size: 10.5px;
+}

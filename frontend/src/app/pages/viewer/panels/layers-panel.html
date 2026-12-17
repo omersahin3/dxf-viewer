@@ -1,0 +1,23 @@
+<div class="card-header">
+  <h3>Katmanlar</h3>
+  <div class="row">
+    <button class="btn small ghost" (click)="allToggled.emit(true)">Tümü</button>
+    <button class="btn small ghost" (click)="allToggled.emit(false)">Hiçbiri</button>
+  </div>
+</div>
+<ul class="list">
+  @for (k of layers(); track k.name) {
+    <li>
+      <label class="checkbox">
+        <input
+          type="checkbox"
+          [checked]="!hidden().has(k.name)"
+          (change)="layerToggled.emit(k.name)"
+        />
+        <span class="color" [style.background]="color(k.color)"></span>
+        <span class="spacer">{{ k.name }}</span>
+      </label>
+      <span class="small muted">{{ k.entityCount }}</span>
+    </li>
+  }
+</ul>

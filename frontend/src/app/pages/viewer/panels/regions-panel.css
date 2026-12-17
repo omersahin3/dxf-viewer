@@ -1,0 +1,17 @@
+.region-filter {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.regions li {
+  cursor: pointer;
+  font-size: 13px;
+  padding: 6px 16px;
+}
+.regions li:hover {
+  background: var(--panel-2);
+}
+.regions li.selected {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}

@@ -1,0 +1,41 @@
+.small-select {
+  height: 28px;
+  font-size: 12.5px;
+  width: auto;
+}
+.card-header select {
+  max-width: 170px;
+}
+.disciplines li.discipline {
+  display: block;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.disciplines li.discipline:last-child {
+  border-bottom: 0;
+}
+.discipline-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0 22px;
+}
+.discipline-controls input[type='range'] {
+  flex: 1;
+  min-width: 60px;
+}
+.discipline-controls .mono {
+  width: 38px;
+  text-align: right;
+}
+.color.own-colors {
+  background: conic-gradient(#ef4444, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444) !important;
+}
+.warning-text {
+  color: var(--warning);
+  margin: 4px 0 0 22px;
+}
+.error-text {
+  color: var(--danger);
+  margin: 4px 0 0 22px;
+}

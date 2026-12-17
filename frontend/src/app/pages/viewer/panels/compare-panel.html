@@ -1,0 +1,76 @@
+@let f = comparison();
+<div class="card-header">
+  <h3>
+    {{ f.sameSheet === false ? 'Dosya farkı' : 'Sürüm farkı' }}
+    <span class="muted">{{ title(f) }}</span>
+  </h3>
+  <button class="btn small ghost" (click)="closed.emit()" title="Karşılaştırmayı kapat">✕</button>
+</div>
+<div class="card-body stack small">
+  @for (w of f.warnings; track $index) {
+    <div class="box warning small">{{ w }}</div>
+  }
+  @if (!changeCount(f)) {
+    <div class="box success small">İki sürüm arasında fark bulunamadı.</div>
+  } @else {
+    @for (k of changeKinds; track k.kind) {
+      <label class="checkbox diff-row">
+        <input type="checkbox" [checked]="shown()[k.kind]" (change)="kindToggled.emit(k.kind)" />
+        <span class="color" [style.background]="swatch(k.kind)"></span>
+        <span class="spacer">{{ k.label }}</span>
+        <strong>{{ formatNumber(f.summary[k.kind]) }}</strong>
+      </label>
+    }
+    <div class="muted">{{ formatNumber(f.summary.unchanged) }} nesne aynı kaldı.</div>
+    @if (f.summary.withoutGeometry) {
+      <div
+        class="muted"
+        title="Bu türler görüntüleyicide çizilemediği için değişiklikleri yalnızca sayılır"
+      >
+        {{ formatNumber(f.summary.withoutGeometry) }} değişiklik çizimde gösterilemiyor:
+        {{ withoutGeometryText(f) }}
+      </div>
+    }
+    @if (f.truncated) {
+      <div class="box warning small">
+        Fark çok büyük; değişikliklerin bir kısmı çizimde gösterilmiyor.
+      </div>
+    }
+  }
+</div>
+@if (f.areas.length) {
+  <div class="area-nav">
+    <button class="btn small" (click)="nextArea(-1)" aria-label="Önceki değişiklik alanı">◀</button>
+    <span class="spacer small">
+      @if (areaIndex() >= 0) {
+        Alan {{ areaIndex() + 1 }} / {{ f.areas.length }}
+      } @else {
+        {{ f.areas.length }} değişiklik alanı
+      }
+    </span>
+    <button class="btn small" (click)="nextArea(1)" aria-label="Sonraki değişiklik alanı">▶</button>
+  </div>
+  <ul class="list areas">
+    @for (a of f.areas; track $index) {
+      <li
+        tabindex="0"
+        [class.selected]="areaIndex() === $index"
+        (click)="areaSelected.emit($index)"
+        (keydown.enter)="$event.target === $event.currentTarget && areaSelected.emit($index)"
+      >
+        <span class="spacer">{{ a.region ?? 'Alan ' + ($index + 1) }}</span>
+        <span class="diff-counts">
+          @if (a.added) {
+            <span [style.color]="colors().added">+{{ a.added }}</span>
+          }
+          @if (a.deleted) {
+            <span [style.color]="colors().deleted">−{{ a.deleted }}</span>
+          }
+          @if (a.changed) {
+            <span [style.color]="colors().changed">~{{ a.changed }}</span>
+          }
+        </span>
+      </li>
+    }
+  </ul>
+}

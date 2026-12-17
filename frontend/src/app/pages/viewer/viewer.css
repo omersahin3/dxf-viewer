@@ -1,0 +1,159 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+}
+@media (max-width: 1000px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.stage-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.btn.selected {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.small-select {
+  height: 28px;
+  font-size: 12.5px;
+  width: auto;
+}
+.stage {
+  position: relative;
+  height: calc(100vh - 290px);
+  min-height: 420px;
+  cursor: grab;
+}
+.stage.measure-mode {
+  cursor: crosshair;
+}
+.stage canvas {
+  display: block;
+}
+.stage iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #525659;
+}
+.status-bar {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--panel-2);
+}
+/* Model ve düzen sekmeleri: çizimin altında, AutoCAD'deki gibi; çok düzende yatay kayar. */
+.space-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.legend {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  vertical-align: middle;
+  margin: 0 4px 0 6px;
+}
+.note-box {
+  position: absolute;
+  width: 260px;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: default;
+  z-index: 5;
+}
+.side-panel .card {
+  overflow: hidden;
+}
+.view-loading {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  pointer-events: none;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-lg);
+}
+
+/* Tam ekran: çizim kartı ekran yüksekliğini doldurur (tuval kalan yeri alır), yan panel kendi içinde kayar. */
+.layout:fullscreen {
+  background: var(--bg);
+  padding: 12px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.layout:fullscreen .stage {
+  height: auto;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.layout:fullscreen .side-panel {
+  min-height: 0;
+  overflow-y: auto;
+}
+/* Dar ekranda kart ve panel alt alta dizilir, sayfa kayar. */
+@media (max-width: 1000px) {
+  .layout:fullscreen {
+    display: block;
+    overflow-y: auto;
+  }
+  .layout:fullscreen .stage {
+    flex: none;
+    height: calc(100vh - 160px);
+  }
+  .layout:fullscreen .side-panel {
+    margin-top: 16px;
+    overflow: visible;
+  }
+}
+
+/* Disiplinler (REQ-M05-24) */
+.discipline-target {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Sürüm seçici ve arşiv sürümü uyarısı (EPYS-0017 alternatif akış) */
+.file-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.version-select {
+  width: auto;
+}
+.archive-note {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Nesneye yakalama: işaret üst tuvalde, fare kıpırdadıkça yalnız o yenilenir. */
+.stage .overlay-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}

@@ -1,0 +1,122 @@
+<div class="card-header">
+  <h3>Disiplinler</h3>
+  @if (candidates().length) {
+    <select
+      class="small-select"
+      aria-label="Üst üste açılacak disiplin"
+      (change)="added.emit(+$any($event.target).value); $any($event.target).value = ''"
+    >
+      <option value="">+ Disiplin ekle</option>
+      @for (f of candidates(); track f.id) {
+        <option [value]="f.id">{{ name(f) }} – {{ f.fileName }}</option>
+      }
+    </select>
+  }
+</div>
+@if (overlays().length) {
+  <ul class="list disciplines">
+    <li class="discipline">
+      <label class="checkbox">
+        <input
+          type="checkbox"
+          [checked]="mainStyle().visible"
+          (change)="mainChanged.emit({ visible: $any($event.target).checked })"
+          [attr.aria-label]="name(file()) + ' göster'"
+        />
+        <span
+          class="color"
+          [style.background]="mainStyle().ownColors ? 'transparent' : mainColor()"
+          [class.own-colors]="mainStyle().ownColors"
+        ></span>
+        <span class="spacer">{{ name(file()) }} <span class="muted small">(açık proje)</span></span>
+      </label>
+      <div class="discipline-controls small">
+        <input
+          type="range"
+          min="10"
+          max="100"
+          step="5"
+          [value]="mainStyle().opacity * 100"
+          (input)="mainChanged.emit({ opacity: +$any($event.target).value / 100 })"
+          [attr.aria-label]="name(file()) + ' opaklığı'"
+        />
+        <span class="mono">%{{ (mainStyle().opacity * 100).toFixed(0) }}</span>
+        <label
+          class="checkbox"
+          title="Açık projeyi disiplin rengi yerine çizimdeki renkleriyle göster"
+        >
+          <input
+            type="checkbox"
+            [checked]="mainStyle().ownColors"
+            (change)="mainChanged.emit({ ownColors: $any($event.target).checked })"
+          />
+          Özgün renkler
+        </label>
+      </div>
+    </li>
+    @for (o of overlays(); track o.file.id) {
+      <li class="discipline">
+        <label class="checkbox">
+          <input
+            type="checkbox"
+            [checked]="o.visible"
+            (change)="
+              overlayChanged.emit({
+                id: o.file.id,
+                change: { visible: $any($event.target).checked },
+              })
+            "
+            [attr.aria-label]="name(o.file) + ' göster'"
+          />
+          <span class="color" [style.background]="o.color"></span>
+          <span class="spacer" [title]="o.file.fileName + ' (sürüm ' + o.file.version + ')'">{{
+            name(o.file)
+          }}</span>
+        </label>
+        <div class="discipline-controls small">
+          <input
+            type="range"
+            min="10"
+            max="100"
+            step="5"
+            [value]="o.opacity * 100"
+            (input)="
+              overlayChanged.emit({
+                id: o.file.id,
+                change: { opacity: +$any($event.target).value / 100 },
+              })
+            "
+            [attr.aria-label]="name(o.file) + ' opaklığı'"
+          />
+          <span class="mono">%{{ (o.opacity * 100).toFixed(0) }}</span>
+          <button
+            class="btn small ghost"
+            (click)="fitRequested.emit(o)"
+            [disabled]="!o.data?.bounds"
+            title="Bu disiplinin çizimine git"
+          >
+            ⌖
+          </button>
+          <button
+            class="btn small ghost"
+            (click)="removed.emit(o.file.id)"
+            title="Disiplini kaldır"
+          >
+            ✕
+          </button>
+        </div>
+        @if (o.loading) {
+          <div class="small muted">Yükleniyor…</div>
+        } @else if (o.error) {
+          <div class="small error-text">{{ o.error }}</div>
+        } @else if (o.warning) {
+          <div class="small warning-text">{{ o.warning }}</div>
+        }
+      </li>
+    }
+  </ul>
+} @else {
+  <div class="card-body small muted">
+    Projenin öteki disiplin paftalarını bu çizimin üzerine açıp birlikte inceleyebilirsiniz.
+  </div>
+}

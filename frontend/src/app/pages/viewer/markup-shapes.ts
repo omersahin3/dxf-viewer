@@ -1,4 +1,4 @@
-import { DxfBox, DxfEntity, Markup, MarkupKind } from '../core/models';
+import { DxfBox, DxfEntity, Markup, MarkupKind } from '../../core/models';
 
 /** İşaretleme araçları (REQ-M05-28), araç çubuğundaki sırayla; araç çubuğunda kısa adlarıyla. */
 export const MARKUP_TOOLS: {

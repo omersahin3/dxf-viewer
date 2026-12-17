@@ -1,0 +1,140 @@
+<div class="card-header">
+  <h3>
+    İşaretlemeler <span class="muted">({{ markups().length }})</span>
+  </h3>
+  <label class="checkbox small"
+    ><input type="checkbox" [ngModel]="showResolved()" (ngModelChange)="showResolved.set($event)" />
+    Çözülenler</label
+  >
+</div>
+@if (previousCount()) {
+  <div class="card-body previous-notes small">
+    <label class="checkbox"
+      ><input
+        type="checkbox"
+        [ngModel]="showPrevious()"
+        (ngModelChange)="showPrevious.set($event)"
+      />
+      Önceki sürümlerin notları <span class="muted">({{ previousCount() }})</span></label
+    >
+  </div>
+}
+@if (mode() === 'pdf') {
+  <div class="card-body stack" style="border-bottom: 1px solid var(--line)">
+    <div class="row">
+      <label class="small" for="sayfa">Sayfa</label>
+      <input id="sayfa" type="number" min="1" [(ngModel)]="pdfPage" style="width: 80px" />
+    </div>
+    <textarea [(ngModel)]="noteText" rows="2" placeholder="Pafta için not…"></textarea>
+    <button
+      class="btn small primary"
+      (click)="noteSaved.emit()"
+      [disabled]="saving() || !noteText().trim()"
+    >
+      Not ekle
+    </button>
+  </div>
+}
+<ul class="list notes">
+  @for (i of markups(); track i.id) {
+    <li
+      tabindex="0"
+      [class.resolved]="i.isResolved"
+      [class.from-previous]="version(i) !== null"
+      (click)="noteSelected.emit(i)"
+      (keydown.enter)="$event.target === $event.currentTarget && noteSelected.emit(i)"
+    >
+      <span class="number" [style.background]="badgeColor(i)">{{ markerNo(i) }}</span>
+      <div class="spacer">
+        <div>
+          @if (version(i); as v) {
+            <span class="badge info version-tag" [title]="'Bu not ' + v + '. sürüme bırakıldı'"
+              >v{{ v }}</span
+            >
+          }
+          @if (discipline(i); as k) {
+            <span
+              class="badge discipline-tag"
+              [style.border-color]="k.color"
+              [style.color]="k.color"
+              [title]="'Bu not ' + k.code + ' disiplinine ait'"
+              >{{ k.code }}</span
+            >
+          }
+          @if (i.kind) {
+            <span class="kind" [title]="markupLabels[i.kind]">{{ markupIcons[i.kind] }}</span>
+          }
+          {{ i.text || markupLabels[i.kind ?? 'pin'] }}
+        </div>
+        <div class="small muted">
+          {{ i.author }} · {{ i.date | localDate: true }}
+          @if (mode() === 'pdf') {
+            · s. {{ i.page }}
+          }
+        </div>
+        @if (i.response && responding() !== i.id) {
+          <div class="response small">
+            <strong>Açıklama:</strong> {{ i.response }}
+            <div class="muted">{{ i.responseBy }} · {{ i.responseAt | localDate: true }}</div>
+          </div>
+        }
+        @if (i.isResolved && i.resolvedBy) {
+          <div class="small muted">
+            Kapatan: {{ i.resolvedBy }} · {{ i.resolvedAt | localDate: true }}
+          </div>
+        }
+        @if (responding() === i.id) {
+          <!-- Yalnızca tıklamanın üstteki not satırına geçmesini engeller. -->
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+          <div class="stack response-edit" (click)="$event.stopPropagation()">
+            <textarea
+              [(ngModel)]="responseText"
+              rows="2"
+              placeholder="Bu nota açıklamanız…"
+              aria-label="Açıklama"
+            ></textarea>
+            <div class="row" style="justify-content: flex-end">
+              <button class="btn small" (click)="responding.set(null)">Vazgeç</button>
+              <button class="btn small primary" (click)="saveResponse(i)">Kaydet</button>
+            </div>
+          </div>
+        } @else if (!i.isResolved) {
+          <button
+            class="btn small ghost link-button"
+            (click)="startResponse(i); $event.stopPropagation()"
+          >
+            {{ i.response ? 'Açıklamayı düzenle' : 'Açıklama yaz' }}
+          </button>
+        }
+      </div>
+      <div class="note-actions">
+        <button
+          class="btn small ghost"
+          (click)="toggleResolved(i); $event.stopPropagation()"
+          [title]="i.isResolved ? 'Notu yeniden aç' : 'Notu kapat'"
+        >
+          {{ i.isResolved ? '↺' : '✓' }}
+        </button>
+        @if (canDelete(i)) {
+          <button
+            class="btn small ghost danger"
+            (click)="deleteMarkup(i); $event.stopPropagation()"
+            title="İşaretlemeyi sil"
+          >
+            🗑
+          </button>
+        }
+      </div>
+    </li>
+  } @empty {
+    <li class="muted small">
+      Henüz işaretleme yok.
+      @if (mode() === 'dxf') {
+        "✏ İşaretle" ile hatalı yerleri işaretleyip not ekleyebilirsiniz.
+      }
+      @if (hasBothViews()) {
+        DXF ve PDF görünümlerinin notları ayrı tutulur.
+      }
+    </li>
+  }
+</ul>
