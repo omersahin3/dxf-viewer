@@ -53,6 +53,12 @@
       </span>
     }
   </label>
+  <p class="small muted tool-hint">
+    DXF'i arşive uygun PDF/A-3'e dönüştürmek için
+    <a href="/tools/dxf-pdfa.html" target="_blank" rel="noopener">DXF → PDF/A-3 paketleyici</a>: DXF
+    içine kayıpsız gömülür, paftalar katmanlarıyla basılır; dosyalar bilgisayarınızdan çıkmaz.
+    Üretilen PDF'i buraya yükleyebilirsiniz.
+  </p>
 
   @for (n of notes(); track $index) {
     <div class="box" [class.error]="n.error" [class.warning]="!n.error" style="margin-top: 10px">

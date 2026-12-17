@@ -1,2 +1,4 @@
 # npm üretir; biçimi npm belirler.
 package-lock.json
+# Kendi başına çalışan araç sayfası (DXF → PDF/A-3 paketleyici); olduğu gibi sunulur.
+public/tools/
