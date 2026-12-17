@@ -22,6 +22,5 @@ dist/
 # Eski paket klasörü (Türkçe adlı)
 dagitim/
 
-# Gerçek ofis çizimleri (yüzlerce MB; yalnızca yerel denemeler için)
-docs/*.dxf
-docs/Örnek Mimari Projeler/
+# Kurum belgeleri ve gerçek ofis çizimleri: yalnızca bu bilgisayarda tutulur, depoya girmez
+docs/
