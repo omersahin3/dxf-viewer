@@ -1,0 +1,515 @@
+<div class="page-header" style="margin-bottom: 14px">
+  <div>
+    <a [routerLink]="['/projects', id()]" class="small">← Proje dosyaları</a>
+    <h1 style="margin-top: 6px">{{ file()?.fileName ?? 'Görüntüleyici' }}</h1>
+    @if (file(); as d) {
+      <p class="file-meta">
+        @if (versions().length > 1) {
+          <select class="small-select version-select" aria-label="Sürüm" [ngModel]="d.id" (ngModelChange)="openVersion($event)"
+            title="Sürüm geçmişinden bir sürümü önizle">
+            @for (s of versions(); track s.id) {
+              <option [ngValue]="s.id">Sürüm {{ s.version }}{{ s.isCurrent ? ' (güncel)' : '' }} · {{ s.uploadedAt | localDate }}</option>
+            }
+          </select>
+        } @else {
+          Sürüm {{ d.version }}
+        }
+        · {{ d.uploadedBy }} · {{ d.uploadedAt | localDate: true }}@if (d.embeddedDxfName) { · gömülü DXF: {{ d.embeddedDxfName }} }@if (dxf(); as v) { · DXF {{ v.dxfVersion ?? '' }} · birim: {{ unitName() }} }
+      </p>
+      @if (!d.isCurrent && currentVersion(); as c) {
+        <p class="archive-note small">
+          <span class="badge warning">Arşiv sürümü</span> Bu, paftanın önceki bir sürümüdür.
+          <a [routerLink]="['/projects', id(), 'view', c.id]">Güncel sürümü (sürüm {{ c.version }}) aç</a>
+        </p>
+      }
+    }
+  </div>
+  <div class="row">
+    @if (file()?.embeddedDxfName) {
+      <button class="btn" (click)="downloadDxf()" title="PDF dosyasına gömülü DXF dosyasını indir">⤓ DXF</button>
+    }
+    <button class="btn" (click)="download()" [disabled]="!file()">⤓ İndir</button>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="box error">{{ error() }}</div>
+} @else {
+  @if (dxfError(); as e) {
+    <div class="box warning" style="margin-bottom: 12px">DXF dosyası açılamadı, PDF görünümü gösteriliyor. {{ e }}</div>
+  }
+  <div class="layout" #layout>
+    <div class="card stage-card">
+      @if (hasBothViews() || dxf()) {
+        <div class="toolbar">
+          @if (hasBothViews()) {
+            <div class="group" role="group" aria-label="Görünüm">
+              <button class="btn small" [class.selected]="mode() === 'dxf'" [attr.aria-pressed]="mode() === 'dxf'" [disabled]="!dxf()"
+                (click)="switchView('dxf')" title="PDF dosyasına gömülü DXF çizimi">DXF</button>
+              <button class="btn small" [class.selected]="mode() === 'pdf'" [attr.aria-pressed]="mode() === 'pdf'" (click)="switchView('pdf')"
+                title="PDF pafta">PDF</button>
+            </div>
+          }
+          @if (dxf() && mode() === 'dxf') {
+            <div class="group" role="group" aria-label="Araçlar">
+              <button class="btn small" [class.selected]="tool() === 'pan'" (click)="selectTool('pan')" title="Sürükleyerek kaydır, tekerlekle yakınlaştır">✋ Gezin</button>
+              <button class="btn small" [class.selected]="tool() === 'measure'" (click)="selectTool('measure')" title="İki noktaya tıklayarak mesafe ölç">📏 Mesafe</button>
+              <button class="btn small" [class.selected]="tool() === 'area'" (click)="selectTool('area')"
+                title="Köşelere sırayla tıklayarak alan ölç; ilk noktaya tıklayarak, çift tıklayarak ya da Enter ile kapat">⬠ Alan</button>
+              <button class="btn small" [class.selected]="tool() === 'info'" (click)="selectTool('info')" title="Tıklanan nesnenin katman ve özellik bilgileri">ⓘ Bilgi</button>
+              @if (!inLayout()) {
+                <button class="btn small" [class.selected]="tool() === 'markup'" (click)="selectTool('markup')"
+                  title="Hatalı yerleri çizim araçlarıyla işaretle ve not ekle (orijinal dosya değişmez)">✏ İşaretle</button>
+              }
+            </div>
+            <div class="group snap-group">
+              <button class="btn small" [class.selected]="snapOn()" [attr.aria-pressed]="snapOn()" (click)="toggleSnap()"
+                title="Nesneye yakalama (F3): mesafe, alan ve çizim işaretlemesinde uç nokta, orta nokta, merkez ve kesişime yapışır">🧲 Yakalama</button>
+              <details class="snap-menu">
+                <summary class="btn small" title="Yakalama türleri" aria-label="Yakalama türleri">▾</summary>
+                <div class="snap-menu-body">
+                  @for (s of snapKindList; track s.kind) {
+                    <label class="checkbox small"><input type="checkbox" [checked]="snapKinds().has(s.kind)" (change)="toggleSnapKind(s.kind)" /> {{ s.label }}</label>
+                  }
+                </div>
+              </details>
+            </div>
+            <div class="group">
+              <button class="btn small" (click)="zoom(1.25)" aria-label="Yakınlaştır">＋</button>
+              <button class="btn small" (click)="zoom(0.8)" aria-label="Uzaklaştır">－</button>
+              <button class="btn small" (click)="fitAll()">Sığdır</button>
+              <button class="btn small" [class.selected]="lineweightsShown()" [attr.aria-pressed]="lineweightsShown()" (click)="toggleLineweights()"
+                title="Çizgi kalınlıklarını göster ya da gizle (AutoCAD'deki LWT düğmesi)">Kalınlık</button>
+            </div>
+            @if (!inLayout() && (comparableVersions().length > 1 || otherComparables().length)) {
+              <div class="group">
+                <label class="small muted" for="compare-version">Karşılaştır:</label>
+                <select id="compare-version" class="small-select compare-select" [ngModel]="comparisonId" (ngModelChange)="compare($event)">
+                  <option [ngValue]="null">Yok</option>
+                  @if (comparableVersions().length > 1) {
+                    <optgroup label="Bu paftanın sürümleri">
+                      @for (s of comparableVersions(); track s.id) {
+                        @if (s.id !== file()?.id) {
+                          <option [ngValue]="s.id">v{{ s.version }} – {{ s.fileName }}</option>
+                        }
+                      }
+                    </optgroup>
+                  }
+                  @if (otherComparables().length) {
+                    <optgroup label="Öteki dosyalar">
+                      @for (s of otherComparables(); track s.id) {
+                        <option [ngValue]="s.id">{{ s.discipline }} · {{ s.fileName }}{{ s.isCurrent ? '' : ' (arşiv, v' + s.version + ')' }}</option>
+                      }
+                    </optgroup>
+                  }
+                </select>
+                @if (comparing()) {
+                  <span class="small muted">Karşılaştırılıyor…</span>
+                }
+              </div>
+            }
+          }
+          <div class="group toolbar-end">
+            <button class="btn small" (click)="toggleFullscreen()" [attr.aria-pressed]="fullscreen()"
+              [title]="fullscreen() ? 'Tam ekrandan çık (Esc)' : 'Çizimi ve paneli tam ekranda göster'">{{ fullscreen() ? '⤡ Küçült' : '⛶ Tam ekran' }}</button>
+          </div>
+          @if (tool() === 'markup' && mode() === 'dxf') {
+            <div class="group markup-tools" role="group" aria-label="İşaretleme araçları">
+              @for (t of markupTools; track t.kind) {
+                <button class="btn small" [class.selected]="markupKind() === t.kind" [attr.aria-pressed]="markupKind() === t.kind"
+                  (click)="selectMarkupKind(t.kind)" [title]="t.label + ': ' + t.hint">{{ t.icon }} {{ t.short }}</button>
+              }
+              <span class="swatches" role="radiogroup" aria-label="İşaretleme rengi">
+                @for (c of markupColors; track c) {
+                  <button class="swatch" role="radio" [attr.aria-checked]="markupColor() === c" [class.selected]="markupColor() === c"
+                    [style.background]="c" (click)="markupColor.set(c); draw()" [attr.aria-label]="'Renk ' + c"></button>
+                }
+              </span>
+            </div>
+          }
+        </div>
+      }
+
+      <div class="stage" #container [class.measure-mode]="tool() !== 'pan'">
+        @if (mode() === 'pdf') {
+          @if (pdfUrl(); as url) {
+            <iframe [src]="url" title="PDF pafta"></iframe>
+          } @else {
+            <div class="loading">Yükleniyor</div>
+          }
+        }
+        @if (dxf()) {
+          <!-- PDF görünümündeyken tuval gizlenir; görünüm ve konum korunur. -->
+          <canvas #canvas [style.display]="mode() === 'pdf' ? 'none' : null" (wheel)="onWheel($event)" (mousedown)="pressed($event)"
+            (mousemove)="onPointerMove($event)" (mouseup)="dropped($event)" (dblclick)="onDoubleClick()"
+            (mouseleave)="cursor.set(null); snap.set(null); draw()"></canvas>
+          <canvas #overlay class="overlay-canvas" [style.display]="mode() === 'pdf' ? 'none' : null" aria-hidden="true"></canvas>
+          @if (noteDraft(); as t) {
+            <div class="note-box" [style.left.px]="t.screen.x + 12" [style.top.px]="t.screen.y + 12" (mousedown)="$event.stopPropagation()">
+              <textarea [(ngModel)]="noteText" [placeholder]="notePlaceholder()" rows="3" autofocus></textarea>
+              @if (markupTargets().length > 1) {
+                <label class="small discipline-target">
+                  Disiplin:
+                  <select class="small-select" [ngModel]="markupTarget() ?? file()!.id" (ngModelChange)="markupTarget.set($event)">
+                    @for (f of markupTargets(); track f.id) {
+                      <option [ngValue]="f.id">{{ disciplineName(f) }}</option>
+                    }
+                  </select>
+                </label>
+              }
+              <div class="row" style="justify-content: flex-end">
+                <button class="btn small" (click)="cancelNote()">Vazgeç</button>
+                <button class="btn small primary" (click)="saveNote()" [disabled]="saving() || (noteRequired() && !noteText.trim())">Kaydet</button>
+              </div>
+            </div>
+          }
+        } @else if (mode() === 'dxf') {
+          <div class="loading">Yükleniyor — büyük çizimler ilk açılışta biraz sürebilir</div>
+        }
+        @if (viewLoading() && mode() === 'dxf') {
+          <div class="view-loading small">Ayrıntı yükleniyor…</div>
+        }
+        @if (layoutLoading() && mode() === 'dxf') {
+          <div class="view-loading small">Düzen yükleniyor…</div>
+        }
+      </div>
+
+      @if (dxf()?.layouts?.length && mode() === 'dxf') {
+        <!-- Model alanı ve kağıt alanı düzenleri (AutoCAD'deki Model / Düzen sekmeleri). -->
+        <div class="space-tabs" role="tablist" aria-label="Model ve düzenler">
+          <button class="btn small" role="tab" [class.selected]="space() === null" [attr.aria-selected]="space() === null"
+            (click)="openSpace(null)" title="Model alanı: çizimin kendisi">Model</button>
+          @for (l of dxf()!.layouts!; track l.index) {
+            <button class="btn small" role="tab" [class.selected]="space() === l.index" [attr.aria-selected]="space() === l.index"
+              (click)="openSpace(l.index)"
+              [title]="'Kağıt alanı düzeni: ' + formatNumber(l.entityCount) + ' nesne, ' + l.viewportCount + ' görünüm penceresi'">{{ l.name }}</button>
+          }
+        </div>
+      }
+
+      @if (dxf() && mode() === 'dxf') {
+        <div class="status-bar small">
+          <span class="mono">
+            @if (cursor(); as p) {
+              X {{ p.x.toFixed(2) }} · Y {{ p.y.toFixed(2) }}
+              @if (inLayout()) {
+                {{ paperUnit() }}
+                @if (cursorModel(); as m) {
+                  <span class="muted" title="İmlecin altındaki görünüm penceresinin gösterdiği model noktası">→ model X {{ m.x.toFixed(2) }} · Y {{ m.y.toFixed(2) }}</span>
+                }
+              }
+            } @else { — }
+          </span>
+          @if (inLayout() && measuredLength() !== null) {
+            <span>Ölçülen mesafe: <strong>{{ measuredText() }}</strong></span>
+          } @else if (measuredLength() !== null) {
+            <span>Ölçülen mesafe: <strong>{{ measuredLength()! | localNumber: unitName() }}</strong></span>
+          } @else if (tool() === 'measure') {
+            <span class="muted">Başlangıç ve bitiş noktasına tıklayın</span>
+          } @else if (tool() === 'area') {
+            @if (areaMeasure(); as a) {
+              <span>
+                Alan: <strong>{{ measuredArea(a) }}</strong> · Çevre: <strong>{{ measuredPerimeter(a) }}</strong>
+                @if (!areaClosed()) {
+                  <span class="muted"> · ilk noktaya tıklayın ya da çift tıklayın (Geri: son noktayı sil)</span>
+                }
+              </span>
+            } @else {
+              <span class="muted">Alanın köşelerine sırayla tıklayın</span>
+            }
+          } @else if (tool() === 'info') {
+            <span class="muted">Bilgisini görmek istediğiniz nesneye tıklayın</span>
+          } @else if (tool() === 'markup') {
+            <span class="muted">{{ markupHint() }}</span>
+          }
+          @if (!inLayout() && diff(); as f) {
+            <span>
+              {{ diffTitle(f) }}:
+              <span class="legend" [style.background]="diffColor.added"></span>eklenen
+              <span class="legend" [style.background]="diffSwatch('deleted')"></span>silinen
+              <span class="legend" [style.background]="diffColor.changed"></span>değişen
+            </span>
+          }
+          @if (viewInfo(); as g) {
+            <span class="muted" title="Büyük çizim: yalnızca ekrandaki alan, ekran ölçeğinde görülebilen ayrıntıyla yüklenir">
+              {{ formatNumber(g.shown) }} / {{ formatNumber(dxf()!.totalEntities) }} varlık@if (g.simplified) { · yakınlaştıkça ayrıntı yüklenir }
+            </span>
+          }
+          @if (dxf()!.unsupportedEntityCount > 0) {
+            <span class="muted" title="Desteklenen türler: çizgi, çoklu çizgi, yay, çember, elips, eğri (SPLINE), yazı, öncü (LEADER, MULTILEADER), örtü (WIPEOUT), bölge ve katı kenarları (REGION, 3DSOLID), nokta, SOLID, tarama ve bloklar">
+              {{ formatNumber(dxf()!.unsupportedEntityCount) }} varlık gösterilemiyor (desteklenmeyen tür)
+            </span>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="stack side-panel">
+      @if (mode() === 'dxf' && picked(); as p) {
+        <div class="card info-card">
+          <div class="card-header">
+            <h3>Nesne bilgisi</h3>
+            <button class="btn small ghost" (click)="clearPick()" title="Seçimi kaldır (Esc)">✕</button>
+          </div>
+          @if (p === 'none') {
+            <div class="card-body small muted">Tıklanan yerde nesne yok. Kapalı katmanlardaki nesneler seçilmez.</div>
+          } @else {
+            <dl class="card-body properties small">
+              @for (r of pickRows(); track r.label) {
+                <dt>{{ r.label }}</dt>
+                <dd [class.text-value]="r.label === 'Yazı'">
+                  @if (r.swatch) {
+                    <span class="color" [style.background]="r.swatch"></span>
+                  }
+                  {{ r.value }}
+                </dd>
+              }
+            </dl>
+          }
+        </div>
+      }
+      @if (mode() === 'dxf' && dxf() && !inLayout() && (overlays().length || overlayCandidates().length)) {
+        <div class="card disciplines-card">
+          <div class="card-header">
+            <h3>Disiplinler</h3>
+            @if (overlayCandidates().length) {
+              <select class="small-select" aria-label="Üst üste açılacak disiplin"
+                (change)="addOverlay(+$any($event.target).value); $any($event.target).value = ''">
+                <option value="">+ Disiplin ekle</option>
+                @for (f of overlayCandidates(); track f.id) {
+                  <option [value]="f.id">{{ disciplineName(f) }} – {{ f.fileName }}</option>
+                }
+              </select>
+            }
+          </div>
+          @if (overlays().length) {
+            <ul class="list disciplines">
+              <li class="discipline">
+                <label class="checkbox">
+                  <input type="checkbox" [checked]="mainStyle().visible" (change)="setMain({ visible: $any($event.target).checked })"
+                    [attr.aria-label]="disciplineName(file()!) + ' göster'" />
+                  <span class="color" [style.background]="mainStyle().ownColors ? 'transparent' : disciplineColor(file()!)"
+                    [class.own-colors]="mainStyle().ownColors"></span>
+                  <span class="spacer">{{ disciplineName(file()!) }} <span class="muted small">(açık proje)</span></span>
+                </label>
+                <div class="discipline-controls small">
+                  <input type="range" min="10" max="100" step="5" [value]="mainStyle().opacity * 100"
+                    (input)="setMain({ opacity: +$any($event.target).value / 100 })" [attr.aria-label]="disciplineName(file()!) + ' opaklığı'" />
+                  <span class="mono">%{{ (mainStyle().opacity * 100).toFixed(0) }}</span>
+                  <label class="checkbox" title="Açık projeyi disiplin rengi yerine çizimdeki renkleriyle göster">
+                    <input type="checkbox" [checked]="mainStyle().ownColors" (change)="setMain({ ownColors: $any($event.target).checked })" /> Özgün renkler
+                  </label>
+                </div>
+              </li>
+              @for (o of overlays(); track o.file.id) {
+                <li class="discipline">
+                  <label class="checkbox">
+                    <input type="checkbox" [checked]="o.visible" (change)="setOverlay(o.file.id, { visible: $any($event.target).checked })"
+                      [attr.aria-label]="disciplineName(o.file) + ' göster'" />
+                    <span class="color" [style.background]="o.color"></span>
+                    <span class="spacer" [title]="o.file.fileName + ' (sürüm ' + o.file.version + ')'">{{ disciplineName(o.file) }}</span>
+                  </label>
+                  <div class="discipline-controls small">
+                    <input type="range" min="10" max="100" step="5" [value]="o.opacity * 100"
+                      (input)="setOverlay(o.file.id, { opacity: +$any($event.target).value / 100 })" [attr.aria-label]="disciplineName(o.file) + ' opaklığı'" />
+                    <span class="mono">%{{ (o.opacity * 100).toFixed(0) }}</span>
+                    <button class="btn small ghost" (click)="fitOverlay(o)" [disabled]="!o.data?.bounds" title="Bu disiplinin çizimine git">⌖</button>
+                    <button class="btn small ghost" (click)="removeOverlay(o.file.id)" title="Disiplini kaldır">✕</button>
+                  </div>
+                  @if (o.loading) {
+                    <div class="small muted">Yükleniyor…</div>
+                  } @else if (o.error) {
+                    <div class="small error-text">{{ o.error }}</div>
+                  } @else if (o.warning) {
+                    <div class="small warning-text">{{ o.warning }}</div>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="card-body small muted">Projenin öteki disiplin paftalarını bu çizimin üzerine açıp birlikte inceleyebilirsiniz.</div>
+          }
+        </div>
+      }
+      @if (mode() === 'dxf' && diff(); as f) {
+        <div class="card compare-card">
+          <div class="card-header">
+            <h3>{{ f.sameSheet === false ? 'Dosya farkı' : 'Sürüm farkı' }} <span class="muted">{{ diffTitle(f) }}</span></h3>
+            <button class="btn small ghost" (click)="compare(null)" title="Karşılaştırmayı kapat">✕</button>
+          </div>
+          <div class="card-body stack small">
+            @for (w of f.warnings; track $index) {
+              <div class="box warning small">{{ w }}</div>
+            }
+            @if (!changeCount(f)) {
+              <div class="box success small">İki sürüm arasında fark bulunamadı.</div>
+            } @else {
+              @for (k of changeKinds; track k.kind) {
+                <label class="checkbox diff-row">
+                  <input type="checkbox" [checked]="diffShown()[k.kind]" (change)="toggleDiff(k.kind)" />
+                  <span class="color" [style.background]="diffSwatch(k.kind)"></span>
+                  <span class="spacer">{{ k.label }}</span>
+                  <strong>{{ formatNumber(f.summary[k.kind]) }}</strong>
+                </label>
+              }
+              <div class="muted">{{ formatNumber(f.summary.unchanged) }} nesne aynı kaldı.</div>
+              @if (f.summary.withoutGeometry) {
+                <div class="muted" title="Bu türler görüntüleyicide çizilemediği için değişiklikleri yalnızca sayılır">
+                  {{ formatNumber(f.summary.withoutGeometry) }} değişiklik çizimde gösterilemiyor: {{ withoutGeometryText(f) }}
+                </div>
+              }
+              @if (f.truncated) {
+                <div class="box warning small">Fark çok büyük; değişikliklerin bir kısmı çizimde gösterilmiyor.</div>
+              }
+            }
+          </div>
+          @if (f.areas.length) {
+            <div class="area-nav">
+              <button class="btn small" (click)="nextArea(-1)" aria-label="Önceki değişiklik alanı">◀</button>
+              <span class="spacer small">
+                @if (areaIndex() >= 0) { Alan {{ areaIndex() + 1 }} / {{ f.areas.length }} } @else { {{ f.areas.length }} değişiklik alanı }
+              </span>
+              <button class="btn small" (click)="nextArea(1)" aria-label="Sonraki değişiklik alanı">▶</button>
+            </div>
+            <ul class="list areas">
+              @for (a of f.areas; track $index) {
+                <li [class.selected]="areaIndex() === $index" (click)="goToArea($index)">
+                  <span class="spacer">{{ a.region ?? 'Alan ' + ($index + 1) }}</span>
+                  <span class="diff-counts">
+                    @if (a.added) { <span [style.color]="diffColor.added">+{{ a.added }}</span> }
+                    @if (a.deleted) { <span [style.color]="diffColor.deleted">−{{ a.deleted }}</span> }
+                    @if (a.changed) { <span [style.color]="diffColor.changed">~{{ a.changed }}</span> }
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+      @if (mode() === 'dxf' && dxf()?.regions?.length) {
+        <div class="card">
+          <div class="card-header">
+            <h3>Kat planları <span class="muted">({{ dxf()!.regions.length }})</span></h3>
+            <button class="btn small ghost" (click)="fitAll()">Tümü</button>
+          </div>
+          @if (dxf()!.regions.length > 8) {
+            <div class="card-body region-filter">
+              <input type="search" [(ngModel)]="regionFilter" placeholder="Kat ara (ör. B BLOK, ZEMIN)" aria-label="Kat planı ara" />
+            </div>
+          }
+          <ul class="list regions">
+            @for (b of filteredRegions(); track $index) {
+              <li [class.selected]="selectedRegion() === b" (click)="goToRegion(b)">{{ b.name }}</li>
+            } @empty {
+              <li class="muted small">Eşleşen kat planı yok.</li>
+            }
+          </ul>
+        </div>
+      }
+      @if (mode() === 'dxf' && dxf(); as v) {
+        <div class="card">
+          <div class="card-header">
+            <h3>Katmanlar</h3>
+            <div class="row">
+              <button class="btn small ghost" (click)="allLayers(true)">Tümü</button>
+              <button class="btn small ghost" (click)="allLayers(false)">Hiçbiri</button>
+            </div>
+          </div>
+          <ul class="list">
+            @for (k of v.layers; track k.name) {
+              <li>
+                <label class="checkbox">
+                  <input type="checkbox" [checked]="!hiddenLayers().has(k.name)" (change)="toggleLayer(k.name)" />
+                  <span class="color" [style.background]="layerColor(k.color)"></span>
+                  <span class="spacer">{{ k.name }}</span>
+                </label>
+                <span class="small muted">{{ k.entityCount }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+
+      <div class="card">
+        <div class="card-header">
+          <h3>İşaretlemeler <span class="muted">({{ visibleMarkups().length }})</span></h3>
+          <label class="checkbox small"><input type="checkbox" [ngModel]="showResolved()" (ngModelChange)="showResolved.set($event); draw()" /> Çözülenler</label>
+        </div>
+        @if (previousCount()) {
+          <div class="card-body previous-notes small">
+            <label class="checkbox"
+              ><input type="checkbox" [ngModel]="showPrevious()" (ngModelChange)="showPrevious.set($event); draw()" /> Önceki sürümlerin notları
+              <span class="muted">({{ previousCount() }})</span></label
+            >
+          </div>
+        }
+        @if (mode() === 'pdf') {
+          <div class="card-body stack" style="border-bottom: 1px solid var(--line)">
+            <div class="row">
+              <label class="small" for="sayfa">Sayfa</label>
+              <input id="sayfa" type="number" min="1" [(ngModel)]="pdfPage" style="width: 80px" />
+            </div>
+            <textarea [(ngModel)]="noteText" rows="2" placeholder="Pafta için not…"></textarea>
+            <button class="btn small primary" (click)="saveNote()" [disabled]="saving() || !noteText.trim()">Not ekle</button>
+          </div>
+        }
+        <ul class="list notes">
+          @for (i of visibleMarkups(); track i.id) {
+            <li [class.resolved]="i.isResolved" [class.from-previous]="markupVersion(i) !== null" (click)="goToMarkup(i)">
+              <span class="number" [style.background]="badgeColor(i)">{{ markerNo(i) }}</span>
+              <div class="spacer">
+                <div>
+                  @if (markupVersion(i); as v) {
+                    <span class="badge info version-tag" [title]="'Bu not ' + v + '. sürüme bırakıldı'">v{{ v }}</span>
+                  }
+                  @if (markupDiscipline(i); as k) {
+                    <span class="badge discipline-tag" [style.border-color]="k.color" [style.color]="k.color" [title]="'Bu not ' + k.code + ' disiplinine ait'">{{ k.code }}</span>
+                  }
+                  @if (i.kind) {
+                    <span class="kind" [title]="markupLabels[i.kind]">{{ markupIcons[i.kind] }}</span>
+                  }
+                  {{ i.text || markupLabels[i.kind ?? 'pin'] }}
+                </div>
+                <div class="small muted">{{ i.author }} · {{ i.date | localDate: true }}@if (mode() === 'pdf') { · s. {{ i.page }} }</div>
+                @if (i.response && responding() !== i.id) {
+                  <div class="response small">
+                    <strong>Açıklama:</strong> {{ i.response }}
+                    <div class="muted">{{ i.responseBy }} · {{ i.responseAt | localDate: true }}</div>
+                  </div>
+                }
+                @if (i.isResolved && i.resolvedBy) {
+                  <div class="small muted">Kapatan: {{ i.resolvedBy }} · {{ i.resolvedAt | localDate: true }}</div>
+                }
+                @if (responding() === i.id) {
+                  <div class="stack response-edit" (click)="$event.stopPropagation()">
+                    <textarea [(ngModel)]="responseText" rows="2" placeholder="Bu nota açıklamanız…" aria-label="Açıklama"></textarea>
+                    <div class="row" style="justify-content: flex-end">
+                      <button class="btn small" (click)="responding.set(null)">Vazgeç</button>
+                      <button class="btn small primary" (click)="saveResponse(i)">Kaydet</button>
+                    </div>
+                  </div>
+                } @else if (!i.isResolved) {
+                  <button class="btn small ghost link-button" (click)="startResponse(i); $event.stopPropagation()">
+                    {{ i.response ? 'Açıklamayı düzenle' : 'Açıklama yaz' }}
+                  </button>
+                }
+              </div>
+              <div class="note-actions">
+                <button class="btn small ghost" (click)="toggleResolved(i); $event.stopPropagation()" [title]="i.isResolved ? 'Notu yeniden aç' : 'Notu kapat'">
+                  {{ i.isResolved ? '↺' : '✓' }}
+                </button>
+                @if (canDelete(i)) {
+                  <button class="btn small ghost danger" (click)="deleteMarkup(i); $event.stopPropagation()" title="İşaretlemeyi sil">🗑</button>
+                }
+              </div>
+            </li>
+          } @empty {
+            <li class="muted small">
+              Henüz işaretleme yok.@if (mode() === 'dxf') { "✏ İşaretle" ile hatalı yerleri işaretleyip not ekleyebilirsiniz. }@if (hasBothViews()) { DXF ve PDF görünümlerinin notları ayrı tutulur. }
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,27 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Yerel veri (SQLite veritabanı ve yüklenen proje dosyaları)
+backend/src/DxfViewer.Api/data/
+
+# Angular derleme çıktısı (start.ps1 / Dockerfile ile üretilir)
+backend/src/DxfViewer.Api/wwwroot/
+frontend/node_modules/
+frontend/.angular/
+frontend/dist/
+
+# Ortam değişkenleri
+.env
+
+# Yerel masaüstü paketi (package.ps1 ile üretilir)
+dist/
+# Eski paket klasörü (Türkçe adlı)
+dagitim/
+
+# Gerçek ofis çizimleri (yüzlerce MB; yalnızca yerel denemeler için)
+docs/*.dxf
+docs/Örnek Mimari Projeler/

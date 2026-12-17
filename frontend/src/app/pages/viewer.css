@@ -1,0 +1,103 @@
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+@media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.stage-card { display: flex; flex-direction: column; overflow: hidden; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px 18px; padding: 10px 12px; border-bottom: 1px solid var(--line); align-items: center; }
+.group { display: flex; gap: 6px; align-items: center; }
+.btn.selected { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+.small-select { height: 28px; font-size: 12.5px; width: auto; }
+.stage { position: relative; height: calc(100vh - 290px); min-height: 420px; cursor: grab; }
+.stage.measure-mode { cursor: crosshair; }
+.stage canvas { display: block; }
+.stage iframe { width: 100%; height: 100%; border: 0; display: block; background: #525659; }
+.status-bar { display: flex; gap: 18px; flex-wrap: wrap; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--panel-2); }
+/* Model ve düzen sekmeleri: çizimin altında, AutoCAD'deki gibi; çok düzende yatay kayar. */
+.space-tabs { display: flex; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--line); overflow-x: auto; white-space: nowrap; }
+.legend { display: inline-block; width: 12px; height: 3px; vertical-align: middle; margin: 0 4px 0 6px; }
+.note-box {
+  position: absolute; width: 260px; padding: 10px; background: var(--panel); border: 1px solid var(--line-strong);
+  border-radius: 8px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 8px; cursor: default; z-index: 5;
+}
+.side-panel .card { overflow: hidden; }
+.list { list-style: none; margin: 0; padding: 4px 0; max-height: 360px; overflow-y: auto; }
+.list li { display: flex; align-items: center; gap: 10px; padding: 6px 16px; }
+.region-filter { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.regions li { cursor: pointer; font-size: 13px; padding: 6px 16px; }
+.regions li:hover { background: var(--panel-2); }
+.regions li.selected { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+.view-loading {
+  position: absolute; top: 10px; right: 10px; padding: 4px 10px; border-radius: 999px; pointer-events: none;
+  background: var(--panel); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lg);
+}
+.color { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.notes li { align-items: flex-start; cursor: pointer; border-bottom: 1px solid var(--line); padding: 10px 16px; }
+.notes li:hover { background: var(--panel-2); }
+.notes li.resolved { opacity: 0.6; }
+.number { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #ea580c; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; margin-top: 1px; }
+.resolved .number { background: #64748b; }
+.from-previous:not(.resolved) .number { background: #2563eb; outline: 1px dashed #fff; outline-offset: -3px; }
+.version-tag { padding: 0 6px; margin-right: 4px; font-size: 11px; }
+.previous-notes { padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.compare-card .card-body { gap: 8px; }
+.diff-row { display: flex; align-items: center; gap: 8px; }
+.area-nav { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.area-nav .spacer { text-align: center; }
+.areas { max-height: 220px; }
+.areas li { cursor: pointer; font-size: 13px; padding: 6px 16px; }
+.areas li:hover { background: var(--panel-2); }
+.areas li.selected { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+.diff-counts { display: flex; gap: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Tam ekran: çizim kartı ekran yüksekliğini doldurur (tuval kalan yeri alır), yan panel kendi içinde kayar. */
+.layout:fullscreen { background: var(--bg); padding: 12px; grid-template-rows: minmax(0, 1fr); }
+.layout:fullscreen .stage { height: auto; flex: 1 1 0; min-height: 0; }
+.layout:fullscreen .side-panel { min-height: 0; overflow-y: auto; }
+/* Dar ekranda kart ve panel alt alta dizilir, sayfa kayar. */
+@media (max-width: 1000px) {
+  .layout:fullscreen { display: block; overflow-y: auto; }
+  .layout:fullscreen .stage { flex: none; height: calc(100vh - 160px); }
+  .layout:fullscreen .side-panel { margin-top: 16px; overflow: visible; }
+}
+.toolbar-end { margin-left: auto; }
+
+/* Nesne bilgisi */
+.properties { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.properties dt { color: var(--text-3); }
+.properties dd { margin: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; }
+.properties dd.text-value { white-space: pre-wrap; max-height: 120px; overflow-y: auto; display: block; }
+
+/* İşaretleme araçları: ayrı satırda araçlar ve renkler. */
+.markup-tools { flex-basis: 100%; flex-wrap: wrap; padding-top: 8px; border-top: 1px dashed var(--line); }
+.swatches { display: inline-flex; gap: 6px; margin-left: 8px; }
+.swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 2px solid transparent; cursor: pointer; box-shadow: 0 0 0 1px var(--line-strong); }
+.swatch.selected { border-color: var(--text); }
+.kind { display: inline-block; min-width: 16px; text-align: center; margin-right: 2px; }
+.response { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--brand); background: var(--panel-2); border-radius: 4px; }
+.response-edit { margin-top: 6px; }
+.link-button { padding: 0; margin-top: 4px; height: auto; color: var(--brand); }
+.note-actions { display: flex; flex-direction: column; gap: 2px; }
+
+/* Disiplinler (REQ-M05-24) */
+.disciplines li.discipline { display: block; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.disciplines li.discipline:last-child { border-bottom: 0; }
+.discipline-controls { display: flex; align-items: center; gap: 6px; margin: 4px 0 0 22px; }
+.discipline-controls input[type='range'] { flex: 1; min-width: 60px; }
+.discipline-controls .mono { width: 38px; text-align: right; }
+.color.own-colors { background: conic-gradient(#ef4444, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444) !important; }
+.warning-text { color: var(--warning); margin: 4px 0 0 22px; }
+.error-text { color: var(--danger); margin: 4px 0 0 22px; }
+.discipline-target { display: flex; align-items: center; gap: 6px; }
+.discipline-tag { background: transparent; border: 1px solid; padding: 0 5px; margin-right: 2px; font-size: 10.5px; }
+.disciplines-card .card-header select { max-width: 170px; }
+.compare-select { max-width: 260px; }
+
+/* Sürüm seçici ve arşiv sürümü uyarısı (EPYS-0017 alternatif akış) */
+.file-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.version-select { width: auto; }
+.archive-note { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+
+/* Nesneye yakalama: işaret üst tuvalde; tür menüsü araç çubuğunun altında açılır. */
+.stage .overlay-canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+.snap-menu { position: relative; }
+.snap-menu summary { list-style: none; cursor: pointer; }
+.snap-menu summary::-webkit-details-marker { display: none; }
+.snap-menu-body { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; display: grid; gap: 6px; min-width: 150px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-lg); }

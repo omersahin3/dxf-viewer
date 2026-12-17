@@ -1,0 +1,9 @@
+**/bin
+**/obj
+**/node_modules
+**/.angular
+backend/src/DxfViewer.Api/data
+backend/src/DxfViewer.Api/wwwroot
+docs
+.env
+.git

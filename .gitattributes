@@ -1,0 +1,5 @@
+# Örnek PDF/DXF dosyaları bayt bayt korunur (satır sonu dönüştürülmez).
+*.pdf  binary
+*.dxf  binary
+*.docx binary
+*.zip  binary

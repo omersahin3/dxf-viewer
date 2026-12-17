@@ -1,0 +1,18 @@
+.top-bar {
+  height: 58px; display: flex; align-items: center; gap: 18px; padding: 0 24px;
+  background: var(--menu); color: var(--menu-text); position: sticky; top: 0; z-index: 20;
+}
+.brand { display: flex; gap: 10px; align-items: center; color: #fff; text-decoration: none !important; }
+.brand-name { font-weight: 700; font-size: 17px; letter-spacing: 0.02em; }
+nav { display: flex; gap: 2px; }
+nav a { padding: 6px 12px; border-radius: 6px; color: var(--menu-text); text-decoration: none; }
+nav a:hover { background: color-mix(in srgb, var(--menu-active) 70%, transparent); color: #fff; }
+nav a.active { background: var(--menu-active); color: #fff; font-weight: 600; }
+.hint { color: var(--menu-text); opacity: 0.75; }
+.content { padding: 24px; max-width: 1680px; width: 100%; margin: 0 auto; }
+
+@media (max-width: 900px) {
+  .top-bar { padding: 0 14px; gap: 10px; }
+  .hint { display: none; }
+  .content { padding: 16px; }
+}
