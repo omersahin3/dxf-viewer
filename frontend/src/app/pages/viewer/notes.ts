@@ -1,6 +1,7 @@
 import { ProjectFile, Markup } from '../../core/models';
 import { HttpErrorResponse } from '@angular/common/http';
 import { errorMessage } from '../../core/http';
+import { tv } from './texts';
 
 /** Notun bırakıldığı önceki sürümün numarası; açık dosyanın notuysa ya da başka bir dosyanınsa boş. */
 export function noteVersion(
@@ -22,6 +23,6 @@ export function noteColor(i: Markup, version: number | null) {
 /** Kaydetme hatasının iletisi: bağlantı ya da sunucu hatasında yeniden denenmesi istenir. */
 export function saveErrorText(e: unknown) {
   return e instanceof HttpErrorResponse && (e.status === 0 || e.status >= 500)
-    ? 'İşaretleme kaydedilemedi, lütfen tekrar deneyiniz.'
+    ? tv('saveFailed')
     : errorMessage(e);
 }

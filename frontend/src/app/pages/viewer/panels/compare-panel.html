@@ -1,17 +1,17 @@
 @let f = comparison();
 <div class="card-header">
   <h3>
-    {{ f.sameSheet === false ? 'Dosya farkı' : 'Sürüm farkı' }}
+    {{ f.sameSheet === false ? t('fileDiff') : t('versionDiff') }}
     <span class="muted">{{ title(f) }}</span>
   </h3>
-  <button class="btn small ghost" (click)="closed.emit()" title="Karşılaştırmayı kapat">✕</button>
+  <button class="btn small ghost" (click)="closed.emit()" [title]="t('closeCompare')">✕</button>
 </div>
 <div class="card-body stack small">
   @for (w of f.warnings; track $index) {
     <div class="box warning small">{{ w }}</div>
   }
   @if (!changeCount(f)) {
-    <div class="box success small">İki sürüm arasında fark bulunamadı.</div>
+    <div class="box success small">{{ t('noDifferences') }}</div>
   } @else {
     @for (k of changeKinds; track k.kind) {
       <label class="checkbox diff-row">
@@ -21,34 +21,33 @@
         <strong>{{ formatNumber(f.summary[k.kind]) }}</strong>
       </label>
     }
-    <div class="muted">{{ formatNumber(f.summary.unchanged) }} nesne aynı kaldı.</div>
+    <div class="muted">{{ t('unchanged', { n: formatNumber(f.summary.unchanged) }) }}</div>
     @if (f.summary.withoutGeometry) {
-      <div
-        class="muted"
-        title="Bu türler görüntüleyicide çizilemediği için değişiklikleri yalnızca sayılır"
-      >
-        {{ formatNumber(f.summary.withoutGeometry) }} değişiklik çizimde gösterilemiyor:
+      <div class="muted" [title]="t('withoutGeometryHint')">
+        {{ t('withoutGeometry', { n: formatNumber(f.summary.withoutGeometry) }) }}
         {{ withoutGeometryText(f) }}
       </div>
     }
     @if (f.truncated) {
       <div class="box warning small">
-        Fark çok büyük; değişikliklerin bir kısmı çizimde gösterilmiyor.
+        {{ t('truncated') }}
       </div>
     }
   }
 </div>
 @if (f.areas.length) {
   <div class="area-nav">
-    <button class="btn small" (click)="nextArea(-1)" aria-label="Önceki değişiklik alanı">◀</button>
+    <button class="btn small" (click)="nextArea(-1)" [attr.aria-label]="t('previousArea')">
+      ◀
+    </button>
     <span class="spacer small">
       @if (areaIndex() >= 0) {
-        Alan {{ areaIndex() + 1 }} / {{ f.areas.length }}
+        {{ t('areaOf', { index: areaIndex() + 1, count: f.areas.length }) }}
       } @else {
-        {{ f.areas.length }} değişiklik alanı
+        {{ t('areaCount', { n: f.areas.length }) }}
       }
     </span>
-    <button class="btn small" (click)="nextArea(1)" aria-label="Sonraki değişiklik alanı">▶</button>
+    <button class="btn small" (click)="nextArea(1)" [attr.aria-label]="t('nextArea')">▶</button>
   </div>
   <ul class="list areas">
     @for (a of f.areas; track $index) {
@@ -58,7 +57,7 @@
         (click)="areaSelected.emit($index)"
         (keydown.enter)="$event.target === $event.currentTarget && areaSelected.emit($index)"
       >
-        <span class="spacer">{{ a.region ?? 'Alan ' + ($index + 1) }}</span>
+        <span class="spacer">{{ a.region ?? t('areaName', { index: $index + 1 }) }}</span>
         <span class="diff-counts">
           @if (a.added) {
             <span [style.color]="colors().added">+{{ a.added }}</span>

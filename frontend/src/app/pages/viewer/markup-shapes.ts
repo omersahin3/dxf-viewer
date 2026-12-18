@@ -1,87 +1,53 @@
 import { DxfBox, DxfEntity, Markup, MarkupKind } from '../../core/models';
+import { tv } from './texts';
+
+/** İşaretleme araçlarının simgeleri, araç çubuğundaki sırayla. */
+export const MARKUP_ICONS: Record<MarkupKind, string> = {
+  pin: '📌',
+  line: '╱',
+  polyline: '⌇',
+  rect: '▭',
+  circle: '◯',
+  cloud: '☁',
+  arrow: '➚',
+  freehand: '✎',
+  text: 'T',
+  dimension: '↔',
+  highlight: '🖍',
+};
+
+/** Aracın metin anahtarlarının ortası: markupPin, markupPinShort, markupPinHint… */
+const toolKey = (kind: MarkupKind) =>
+  `markup${kind[0].toUpperCase()}${kind.slice(1)}` as `markup${Capitalize<MarkupKind>}`;
+
+/** İşaretleme aracının seçili dildeki adı. */
+export const markupLabel = (kind: MarkupKind) => tv(toolKey(kind));
+
+/** İşaretleme aracı: adı, araç çubuğundaki kısa adı ve kullanım ipucu okunduğu anda seçili dildedir. */
+export interface MarkupTool {
+  readonly kind: MarkupKind;
+  readonly icon: string;
+  readonly short: string;
+  readonly label: string;
+  readonly hint: string;
+}
 
 /** İşaretleme araçları (REQ-M05-28), araç çubuğundaki sırayla; araç çubuğunda kısa adlarıyla. */
-export const MARKUP_TOOLS: {
-  kind: MarkupKind;
-  icon: string;
-  short: string;
-  label: string;
-  hint: string;
-}[] = [
-  { kind: 'pin', icon: '📌', short: 'Not', label: 'Not', hint: 'Tıklanan noktaya not bırak' },
-  {
-    kind: 'line',
-    icon: '╱',
-    short: 'Çizgi',
-    label: 'Çizgi',
-    hint: 'Başlangıç ve bitiş noktasına tıklayın',
-  },
-  {
-    kind: 'polyline',
-    icon: '⌇',
-    short: 'Çoklu',
-    label: 'Çoklu çizgi',
-    hint: 'Köşelere tıklayın; çift tıklama ya da Enter bitirir, Geri son köşeyi siler',
-  },
-  {
-    kind: 'rect',
-    icon: '▭',
-    short: 'Dikdörtgen',
-    label: 'Dikdörtgen',
-    hint: 'İki karşı köşeye tıklayın',
-  },
-  {
-    kind: 'circle',
-    icon: '◯',
-    short: 'Daire',
-    label: 'Daire',
-    hint: 'Merkeze, sonra çember üzerindeki bir noktaya tıklayın',
-  },
-  {
-    kind: 'cloud',
-    icon: '☁',
-    short: 'Bulut',
-    label: 'Revizyon bulutu',
-    hint: 'Bulutun iki karşı köşesine tıklayın',
-  },
-  { kind: 'arrow', icon: '➚', short: 'Ok', label: 'Ok', hint: 'Okun başına, sonra ucuna tıklayın' },
-  {
-    kind: 'freehand',
-    icon: '✎',
-    short: 'Serbest',
-    label: 'Serbest çizim',
-    hint: 'Basılı tutup sürükleyerek çizin',
-  },
-  {
-    kind: 'text',
-    icon: 'T',
-    short: 'Metin',
-    label: 'Metin',
-    hint: 'Metnin yazılacağı yere tıklayın',
-  },
-  {
-    kind: 'dimension',
-    icon: '↔',
-    short: 'Ölçü',
-    label: 'Ölçü',
-    hint: 'Ölçünün iki ucuna tıklayın',
-  },
-  {
-    kind: 'highlight',
-    icon: '🖍',
-    short: 'Vurgula',
-    label: 'Nesne vurgulama',
-    hint: 'Renklendirilecek nesneye tıklayın',
-  },
-];
-
-export const MARKUP_LABELS = Object.fromEntries(
-  MARKUP_TOOLS.map((t) => [t.kind, t.label]),
-) as Record<MarkupKind, string>;
-export const MARKUP_ICONS = Object.fromEntries(MARKUP_TOOLS.map((t) => [t.kind, t.icon])) as Record<
-  MarkupKind,
-  string
->;
+export const MARKUP_TOOLS: readonly MarkupTool[] = (Object.keys(MARKUP_ICONS) as MarkupKind[]).map(
+  (kind) => ({
+    kind,
+    icon: MARKUP_ICONS[kind],
+    get short() {
+      return tv(`${toolKey(kind)}Short`);
+    },
+    get label() {
+      return markupLabel(kind);
+    },
+    get hint() {
+      return tv(`${toolKey(kind)}Hint`);
+    },
+  }),
+);
 
 /** İşaretleme renkleri: kırmızı, turuncu, sarı, yeşil, mavi, mor. */
 export const MARKUP_COLORS = ['#e11d48', '#ea580c', '#ca8a04', '#16a34a', '#2563eb', '#9333ea'];

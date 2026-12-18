@@ -1,6 +1,7 @@
 import { Component, computed, input, model, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DxfRegion } from '../../../core/models';
+import { tv } from '../texts';
 
 /** Çizimdeki kat planları: tıklanan plana gidilir; çok planda adla süzülür. */
 @Component({
@@ -10,6 +11,7 @@ import { DxfRegion } from '../../../core/models';
   styleUrls: ['./panel.css', './regions-panel.css'],
 })
 export class RegionsPanel {
+  protected readonly t = tv;
   readonly regions = input.required<DxfRegion[]>();
   readonly selected = input<DxfRegion | null>(null);
   /** Arama metni; üst bileşende tutulur, kart yeniden açılınca korunur. */

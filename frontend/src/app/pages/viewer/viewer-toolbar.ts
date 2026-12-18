@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { MarkupKind, ProjectFile } from '../../core/models';
 import { MARKUP_COLORS, MARKUP_TOOLS } from './markup-shapes';
 import { SNAP_KINDS, SnapKind } from './snap';
+import { tv } from './texts';
 import { Tool, View } from './types';
 
 /**
@@ -54,6 +55,7 @@ export class ViewerToolbar {
   readonly fullscreenToggled = output();
   readonly markupKindSelected = output<MarkupKind>();
 
+  protected readonly t = tv;
   protected readonly snapKindList = SNAP_KINDS;
   protected readonly markupTools = MARKUP_TOOLS;
   protected readonly markupColors = MARKUP_COLORS;

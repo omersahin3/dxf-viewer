@@ -7,6 +7,7 @@ import {
   comparisonTitle,
   withoutGeometryText,
 } from '../diff';
+import { tv } from '../texts';
 import { ChangeKind } from '../types';
 import { formatNumber } from '../units';
 
@@ -31,6 +32,7 @@ export class ComparePanel {
   readonly kindToggled = output<ChangeKind>();
   readonly areaSelected = output<number>();
 
+  protected readonly t = tv;
   protected readonly changeKinds = CHANGE_KINDS;
   protected readonly title = comparisonTitle;
   protected readonly changeCount = changeCount;

@@ -55,28 +55,34 @@ public sealed partial class FileService(
     public async Task<UploadResult> UploadAsync(int projectId, string fileName, Stream content)
     {
         var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == projectId)
-            ?? throw new NotFoundException("Proje bulunamadı.");
+            ?? throw new NotFoundException(UiText.Of("Proje bulunamadı.", "Project not found."));
         fileName = Path.GetFileName(fileName).Trim();
         if (fileName.Length is 0 or > 200)
         {
-            throw new BusinessRuleException("Geçersiz dosya adı.");
+            throw new BusinessRuleException(UiText.Of("Geçersiz dosya adı.", "Invalid file name."));
         }
 
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         if (!DxfParser.IsDxfFile(fileName) && extension != ".pdf")
         {
-            throw new BusinessRuleException("Yalnızca DXF ve PDF dosyaları açılabilir.");
+            throw new BusinessRuleException(
+                UiText.Of("Yalnızca DXF ve PDF dosyaları açılabilir.", "Only DXF and PDF files can be opened.")
+            );
         }
 
         var stored = await store.SaveAsync(
-            new LimitedStream(content, MaxFileSize, "Dosya 2 GB sınırını aşıyor."),
+            new LimitedStream(
+                content,
+                MaxFileSize,
+                UiText.Of("Dosya 2 GB sınırını aşıyor.", "The file exceeds the 2 GB limit.")
+            ),
             $"projects/{project.Id}",
             extension
         );
         if (stored.Size == 0)
         {
             DeleteQuietly(stored.Key);
-            throw new BusinessRuleException("Boş dosya yüklenemez.");
+            throw new BusinessRuleException(UiText.Of("Boş dosya yüklenemez.", "An empty file cannot be uploaded."));
         }
 
         EmbeddedDxf? embedded = null;
@@ -148,7 +154,12 @@ public sealed partial class FileService(
         }
 
         s.Position = 0;
-        return DxfParser.ReadVersion(s) is null ? "DXF sürümü okunamadı: dosyanın başlığı (HEADER) bozuk." : null;
+        return DxfParser.ReadVersion(s) is null
+            ? UiText.Of(
+                "DXF sürümü okunamadı: dosyanın başlığı (HEADER) bozuk.",
+                "Could not read the DXF version: the file header (HEADER) is corrupt."
+            )
+            : null;
     }
 
     /// <summary>
@@ -160,7 +171,7 @@ public sealed partial class FileService(
         int projectId
     )
     {
-        const string ShownAsPdf = " Pafta PDF olarak gösterilir.";
+        var shownAsPdf = UiText.Of(" Pafta PDF olarak gösterilir.", " The sheet is shown as a PDF.");
         StoredFile extracted;
         string name;
         await using (var s = store.Open(pdfKey))
@@ -172,15 +183,29 @@ public sealed partial class FileService(
             }
             catch (PdfException e) when (e.NotPdf)
             {
-                return (null, "Dosya PDF değil.", true);
+                return (null, UiText.Of("Dosya PDF değil.", "The file is not a PDF."), true);
             }
             catch (PdfException e)
             {
-                return (null, $"PDF okunamadı, gömülü DXF aranamadı: {e.Message}", false);
+                return (
+                    null,
+                    UiText.Of(
+                        $"PDF okunamadı, gömülü DXF aranamadı: {e.Message}",
+                        $"Could not read the PDF to look for an embedded DXF: {e.Message}"
+                    ),
+                    false
+                );
             }
             if (document.IsEncrypted)
             {
-                return (null, "PDF şifreli, gömülü DXF aranamadı." + ShownAsPdf, false);
+                return (
+                    null,
+                    UiText.Of(
+                        "PDF şifreli, gömülü DXF aranamadı.",
+                        "The PDF is encrypted, so the embedded DXF could not be looked for."
+                    ) + shownAsPdf,
+                    false
+                );
             }
 
             List<PdfEmbeddedFile> dxfs;
@@ -190,18 +215,28 @@ public sealed partial class FileService(
             }
             catch (Exception e) when (e is PdfException or InvalidDataException)
             {
-                return (null, $"PDF okunamadı, gömülü DXF aranamadı: {e.Message}", false);
+                return (
+                    null,
+                    UiText.Of(
+                        $"PDF okunamadı, gömülü DXF aranamadı: {e.Message}",
+                        $"Could not read the PDF to look for an embedded DXF: {e.Message}"
+                    ),
+                    false
+                );
             }
             if (dxfs.Count == 0)
             {
-                return (null, "PDF'te gömülü DXF yok." + ShownAsPdf, false);
+                return (null, UiText.Of("PDF'te gömülü DXF yok.", "The PDF has no embedded DXF.") + shownAsPdf, false);
             }
 
             if (dxfs.Count > 1)
             {
                 return (
                     null,
-                    $"PDF'te birden çok gömülü DXF var ({string.Join(", ", dxfs.Select(f => f.Name))})." + ShownAsPdf,
+                    UiText.Of(
+                        $"PDF'te birden çok gömülü DXF var ({string.Join(", ", dxfs.Select(f => f.Name))}).",
+                        $"The PDF has more than one embedded DXF ({string.Join(", ", dxfs.Select(f => f.Name))})."
+                    ) + shownAsPdf,
                     false
                 );
             }
@@ -212,24 +247,41 @@ public sealed partial class FileService(
                 await using var data = new LimitedStream(
                     document.OpenEmbeddedFile(dxfs[0]),
                     MaxFileSize,
-                    "Gömülü DXF dosyası 2 GB sınırını aşıyor."
+                    UiText.Of(
+                        "Gömülü DXF dosyası 2 GB sınırını aşıyor.",
+                        "The embedded DXF file exceeds the 2 GB limit."
+                    )
                 );
                 extracted = await store.SaveAsync(data, $"projects/{projectId}", ".dxf");
             }
             catch (Exception e) when (e is PdfException or InvalidDataException)
             {
-                return (null, $"Gömülü DXF dosyası ({name}) açılamadı: {e.Message}" + ShownAsPdf, false);
+                return (
+                    null,
+                    UiText.Of(
+                        $"Gömülü DXF dosyası ({name}) açılamadı: {e.Message}",
+                        $"The embedded DXF file ({name}) could not be opened: {e.Message}"
+                    ) + shownAsPdf,
+                    false
+                );
             }
         }
 
-        var problem = extracted.Size == 0 ? "boş" : await CheckDxfAsync(extracted.Key);
+        var problem = extracted.Size == 0 ? UiText.Of("boş", "empty") : await CheckDxfAsync(extracted.Key);
         if (problem is null)
         {
             return (new EmbeddedDxf(name, extracted), null, false);
         }
 
         DeleteQuietly(extracted.Key);
-        return (null, $"Gömülü DXF dosyası ({name}) okunamıyor: {problem}" + ShownAsPdf, false);
+        return (
+            null,
+            UiText.Of(
+                $"Gömülü DXF dosyası ({name}) okunamıyor: {problem}",
+                $"The embedded DXF file ({name}) cannot be read: {problem}"
+            ) + shownAsPdf,
+            false
+        );
     }
 
     /// <summary>Okunan bayt sayısını sınırlar: dosyanın ve açılmış (sıkıştırması çözülmüş) gömülü dosyanın boyut sınırı.</summary>
@@ -305,7 +357,7 @@ public sealed partial class FileService(
     public async Task DeleteAsync(int fileId)
     {
         var d = await db.Files.FirstOrDefaultAsync(x => x.Id == fileId)
-            ?? throw new NotFoundException("Dosya bulunamadı.");
+            ?? throw new NotFoundException(UiText.Of("Dosya bulunamadı.", "File not found."));
         if (d.IsCurrent)
         {
             var key = SheetKey(d.FileName);
@@ -341,7 +393,7 @@ public sealed partial class FileService(
     {
         if (!await db.Projects.AnyAsync(p => p.Id == projectId))
         {
-            throw new NotFoundException("Proje bulunamadı.");
+            throw new NotFoundException(UiText.Of("Proje bulunamadı.", "Project not found."));
         }
 
         var files = await db
@@ -384,7 +436,7 @@ public sealed partial class FileService(
     public async Task<(ProjectFile File, Stream Content)> OpenAsync(int fileId)
     {
         var d = await db.Files.AsNoTracking().FirstOrDefaultAsync(x => x.Id == fileId)
-            ?? throw new NotFoundException("Dosya bulunamadı.");
+            ?? throw new NotFoundException(UiText.Of("Dosya bulunamadı.", "File not found."));
         return (d, store.Open(d.StorageKey));
     }
 
@@ -395,10 +447,10 @@ public sealed partial class FileService(
     public async Task<(ProjectFile File, DxfView View)> DxfAsync(int fileId, DxfCache cache)
     {
         var d = await db.Files.AsNoTracking().FirstOrDefaultAsync(x => x.Id == fileId)
-            ?? throw new NotFoundException("Dosya bulunamadı.");
+            ?? throw new NotFoundException(UiText.Of("Dosya bulunamadı.", "File not found."));
         if (d.DxfKey is not { } key || d.DxfSha256 is not { } sha)
         {
-            throw new BusinessRuleException("Dosyada DXF çizimi yok.");
+            throw new BusinessRuleException(UiText.Of("Dosyada DXF çizimi yok.", "The file has no DXF drawing."));
         }
 
         try
@@ -407,7 +459,7 @@ public sealed partial class FileService(
         }
         catch (DxfException e)
         {
-            throw new BusinessRuleException("DXF okunamadı: " + e.Message);
+            throw new BusinessRuleException(UiText.Of("DXF okunamadı: ", "Could not read the DXF: ") + e.Message);
         }
     }
 
@@ -415,10 +467,10 @@ public sealed partial class FileService(
     public async Task<(string FileName, Stream Content)> OpenEmbeddedDxfAsync(int fileId)
     {
         var d = await db.Files.AsNoTracking().FirstOrDefaultAsync(x => x.Id == fileId)
-            ?? throw new NotFoundException("Dosya bulunamadı.");
+            ?? throw new NotFoundException(UiText.Of("Dosya bulunamadı.", "File not found."));
         if (d.EmbeddedDxfKey is null)
         {
-            throw new NotFoundException("Dosyada gömülü DXF yok.");
+            throw new NotFoundException(UiText.Of("Dosyada gömülü DXF yok.", "The file has no embedded DXF."));
         }
 
         return (d.EmbeddedDxfName ?? Path.ChangeExtension(d.FileName, ".dxf"), store.Open(d.EmbeddedDxfKey));

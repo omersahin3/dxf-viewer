@@ -1,12 +1,12 @@
 <div class="card-header">
-  <h3>Disiplinler</h3>
+  <h3>{{ t('disciplines') }}</h3>
   @if (candidates().length) {
     <select
       class="small-select"
-      aria-label="Üst üste açılacak disiplin"
+      [attr.aria-label]="t('overlayPick')"
       (change)="added.emit(+$any($event.target).value); $any($event.target).value = ''"
     >
-      <option value="">+ Disiplin ekle</option>
+      <option value="">{{ t('overlayAdd') }}</option>
       @for (f of candidates(); track f.id) {
         <option [value]="f.id">{{ name(f) }} – {{ f.fileName }}</option>
       }
@@ -21,14 +21,16 @@
           type="checkbox"
           [checked]="mainStyle().visible"
           (change)="mainChanged.emit({ visible: $any($event.target).checked })"
-          [attr.aria-label]="name(file()) + ' göster'"
+          [attr.aria-label]="t('showName', { name: name(file()) })"
         />
         <span
           class="color"
           [style.background]="mainStyle().ownColors ? 'transparent' : mainColor()"
           [class.own-colors]="mainStyle().ownColors"
         ></span>
-        <span class="spacer">{{ name(file()) }} <span class="muted small">(açık proje)</span></span>
+        <span class="spacer"
+          >{{ name(file()) }} <span class="muted small">{{ t('openProject') }}</span></span
+        >
       </label>
       <div class="discipline-controls small">
         <input
@@ -38,19 +40,18 @@
           step="5"
           [value]="mainStyle().opacity * 100"
           (input)="mainChanged.emit({ opacity: +$any($event.target).value / 100 })"
-          [attr.aria-label]="name(file()) + ' opaklığı'"
+          [attr.aria-label]="t('opacityOf', { name: name(file()) })"
         />
-        <span class="mono">%{{ (mainStyle().opacity * 100).toFixed(0) }}</span>
-        <label
-          class="checkbox"
-          title="Açık projeyi disiplin rengi yerine çizimdeki renkleriyle göster"
-        >
+        <span class="mono">{{
+          t('percent', { value: (mainStyle().opacity * 100).toFixed(0) })
+        }}</span>
+        <label class="checkbox" [title]="t('ownColorsHint')">
           <input
             type="checkbox"
             [checked]="mainStyle().ownColors"
             (change)="mainChanged.emit({ ownColors: $any($event.target).checked })"
           />
-          Özgün renkler
+          {{ t('ownColors') }}
         </label>
       </div>
     </li>
@@ -66,12 +67,14 @@
                 change: { visible: $any($event.target).checked },
               })
             "
-            [attr.aria-label]="name(o.file) + ' göster'"
+            [attr.aria-label]="t('showName', { name: name(o.file) })"
           />
           <span class="color" [style.background]="o.color"></span>
-          <span class="spacer" [title]="o.file.fileName + ' (sürüm ' + o.file.version + ')'">{{
-            name(o.file)
-          }}</span>
+          <span
+            class="spacer"
+            [title]="t('fileVersion', { file: o.file.fileName, version: o.file.version })"
+            >{{ name(o.file) }}</span
+          >
         </label>
         <div class="discipline-controls small">
           <input
@@ -86,37 +89,37 @@
                 change: { opacity: +$any($event.target).value / 100 },
               })
             "
-            [attr.aria-label]="name(o.file) + ' opaklığı'"
+            [attr.aria-label]="t('opacityOf', { name: name(o.file) })"
           />
-          <span class="mono">%{{ (o.opacity * 100).toFixed(0) }}</span>
+          <span class="mono">{{ t('percent', { value: (o.opacity * 100).toFixed(0) }) }}</span>
           <button
             class="btn small ghost"
             (click)="fitRequested.emit(o)"
             [disabled]="!o.data?.bounds"
-            title="Bu disiplinin çizimine git"
+            [title]="t('goToDiscipline')"
           >
             ⌖
           </button>
           <button
             class="btn small ghost"
             (click)="removed.emit(o.file.id)"
-            title="Disiplini kaldır"
+            [title]="t('removeDiscipline')"
           >
             ✕
           </button>
         </div>
         @if (o.loading) {
-          <div class="small muted">Yükleniyor…</div>
+          <div class="small muted">{{ t('loadingShort') }}</div>
         } @else if (o.error) {
           <div class="small error-text">{{ o.error }}</div>
         } @else if (o.warning) {
-          <div class="small warning-text">{{ o.warning }}</div>
+          <div class="small warning-text">{{ o.warning() }}</div>
         }
       </li>
     }
   </ul>
 } @else {
   <div class="card-body small muted">
-    Projenin öteki disiplin paftalarını bu çizimin üzerine açıp birlikte inceleyebilirsiniz.
+    {{ t('overlayIntro') }}
   </div>
 }

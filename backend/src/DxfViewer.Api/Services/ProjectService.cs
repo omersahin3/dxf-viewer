@@ -22,7 +22,7 @@ public sealed class ProjectService(DxfViewerDbContext db, FileService files, Tim
             .Where(p => p.Id == id)
             .Select(p => new ProjectDto(p.Id, p.Name, p.CreatedAt, p.UpdatedAt, p.Files.Count(f => f.IsCurrent)))
             .FirstOrDefaultAsync()
-        ?? throw new NotFoundException("Proje bulunamadı.");
+        ?? throw new NotFoundException(UiText.Of("Proje bulunamadı.", "Project not found."));
 
     public async Task<Project> CreateAsync(string? name)
     {
@@ -40,7 +40,7 @@ public sealed class ProjectService(DxfViewerDbContext db, FileService files, Tim
     public async Task<ProjectDto> RenameAsync(int id, string? name)
     {
         var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == id)
-            ?? throw new NotFoundException("Proje bulunamadı.");
+            ?? throw new NotFoundException(UiText.Of("Proje bulunamadı.", "Project not found."));
         project.Name = CheckName(name);
         project.UpdatedAt = clock.Now();
         await db.SaveChangesAsync();
@@ -51,7 +51,7 @@ public sealed class ProjectService(DxfViewerDbContext db, FileService files, Tim
     public async Task DeleteAsync(int id)
     {
         var project = await db.Projects.Include(p => p.Files).FirstOrDefaultAsync(p => p.Id == id)
-            ?? throw new NotFoundException("Proje bulunamadı.");
+            ?? throw new NotFoundException(UiText.Of("Proje bulunamadı.", "Project not found."));
         var stored = project.Files.ToList();
         db.Markups.RemoveRange(db.Markups.Where(m => m.ProjectId == id));
         db.Files.RemoveRange(project.Files);
@@ -65,12 +65,17 @@ public sealed class ProjectService(DxfViewerDbContext db, FileService files, Tim
         name = name?.Trim() ?? "";
         if (name.Length == 0)
         {
-            throw new BusinessRuleException("Proje adı boş olamaz.");
+            throw new BusinessRuleException(UiText.Of("Proje adı boş olamaz.", "The project name cannot be empty."));
         }
 
         if (name.Length > MaxNameLength)
         {
-            throw new BusinessRuleException($"Proje adı en çok {MaxNameLength} karakter olabilir.");
+            throw new BusinessRuleException(
+                UiText.Of(
+                    $"Proje adı en çok {MaxNameLength} karakter olabilir.",
+                    $"The project name can be at most {MaxNameLength} characters."
+                )
+            );
         }
 
         return name;

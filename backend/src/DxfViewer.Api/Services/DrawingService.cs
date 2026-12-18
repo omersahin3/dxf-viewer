@@ -90,7 +90,7 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
         var layouts = g.Drawing.Layouts;
         if (index < 0 || index >= layouts.Count)
         {
-            throw new NotFoundException("Düzen bulunamadı.");
+            throw new NotFoundException(UiText.Of("Düzen bulunamadı.", "Layout not found."));
         }
 
         var l = layouts[index];
@@ -186,14 +186,14 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
     {
         if (!double.IsFinite(i.X) || !double.IsFinite(i.Y) || !double.IsFinite(i.Tolerance) || i.Tolerance < 0)
         {
-            throw new BusinessRuleException("Geçersiz konum.");
+            throw new BusinessRuleException(UiText.Of("Geçersiz konum.", "Invalid position."));
         }
 
         var (_, g) = await files.DxfAsync(id, cache);
         var hidden = i.HiddenLayers is { Length: > 0 } names ? names.ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
         if (i.Layout is { } layout && (layout < 0 || layout >= g.Drawing.Layouts.Count))
         {
-            throw new NotFoundException("Düzen bulunamadı.");
+            throw new NotFoundException(UiText.Of("Düzen bulunamadı.", "Layout not found."));
         }
         // Düzende önce kağıttaki nesneler ("paper"), sonra görünüm penceresinin gösterdiği model nesnesi seçilir
         // ("model"; geometrisi model koordinatında, "viewport" pencerenin sırası).
@@ -248,7 +248,9 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
     {
         if (id == otherId)
         {
-            throw new BusinessRuleException("Bir dosya kendisiyle karşılaştırılamaz.");
+            throw new BusinessRuleException(
+                UiText.Of("Bir dosya kendisiyle karşılaştırılamaz.", "A file cannot be compared with itself.")
+            );
         }
 
         (ProjectFile File, DxfView View) first,
@@ -260,11 +262,18 @@ public sealed class DrawingService(FileService files, DxfCache cache, ShxFontSto
         }
         catch (BusinessRuleException e)
         {
-            throw new BusinessRuleException("Karşılaştırma yapılamadı. " + e.Message);
+            throw new BusinessRuleException(
+                UiText.Of("Karşılaştırma yapılamadı. ", "The comparison could not be made. ") + e.Message
+            );
         }
         if (first.File.ProjectId != second.File.ProjectId)
         {
-            throw new BusinessRuleException("Yalnızca aynı projenin dosyaları karşılaştırılabilir.");
+            throw new BusinessRuleException(
+                UiText.Of(
+                    "Yalnızca aynı projenin dosyaları karşılaştırılabilir.",
+                    "Only files of the same project can be compared."
+                )
+            );
         }
         // Aynı paftanın sürümlerinde eski sürüm, farklı dosyalarda önce yüklenen "önce" sayılır.
         var sameSheet =

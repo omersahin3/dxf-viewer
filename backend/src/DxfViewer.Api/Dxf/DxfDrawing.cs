@@ -214,4 +214,8 @@ public sealed class DxfDrawing
     }
 }
 
-public sealed class DxfException(string message) : Exception(message);
+/// <summary>DXF okunamadığında; ileti, okunduğu isteğin dilinde döner (arka planda oluşan hata da).</summary>
+public sealed class DxfException(string tr, string en) : Exception
+{
+    public override string Message => UiText.Of(tr, en);
+}

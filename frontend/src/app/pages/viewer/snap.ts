@@ -1,19 +1,28 @@
 import type { DxfEntity } from '../../core/models';
+import { tv } from './texts';
 
 /** Nesneye yakalama türleri: uç nokta, orta nokta, merkez, kesişim. */
 export type SnapKind = 'end' | 'mid' | 'center' | 'intersection';
 
-export const SNAP_KINDS: { kind: SnapKind; label: string }[] = [
-  { kind: 'end', label: 'Uç nokta' },
-  { kind: 'mid', label: 'Orta nokta' },
-  { kind: 'center', label: 'Merkez' },
-  { kind: 'intersection', label: 'Kesişim' },
-];
+const SNAP_TEXTS = {
+  end: 'snapEnd',
+  mid: 'snapMid',
+  center: 'snapCenter',
+  intersection: 'snapIntersection',
+} as const satisfies Record<SnapKind, Parameters<typeof tv>[0]>;
 
-export const SNAP_LABELS = Object.fromEntries(SNAP_KINDS.map((s) => [s.kind, s.label])) as Record<
-  SnapKind,
-  string
->;
+/** Yakalama türünün seçili dildeki adı. */
+export const snapLabel = (kind: SnapKind) => tv(SNAP_TEXTS[kind]);
+
+/** Yakalama türleri, menüdeki sırayla; etiket okunduğu anda seçili dildedir. */
+export const SNAP_KINDS: { readonly kind: SnapKind; readonly label: string }[] = (
+  Object.keys(SNAP_TEXTS) as SnapKind[]
+).map((kind) => ({
+  kind,
+  get label() {
+    return snapLabel(kind);
+  },
+}));
 
 export interface SnapPoint {
   x: number;

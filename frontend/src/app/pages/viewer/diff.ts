@@ -1,11 +1,27 @@
 import { DxfComparison } from '../../core/models';
+import { tv } from './texts';
 import { ChangeKind } from './types';
 
 /** Karşılaştırmadaki değişiklik türleri, gösterge sırasıyla. */
-export const CHANGE_KINDS: { kind: ChangeKind; label: string }[] = [
-  { kind: 'added', label: 'Eklenen' },
-  { kind: 'deleted', label: 'Silinen' },
-  { kind: 'changed', label: 'Değişen' },
+export const CHANGE_KINDS: { readonly kind: ChangeKind; readonly label: string }[] = [
+  {
+    kind: 'added',
+    get label() {
+      return tv('changeAdded');
+    },
+  },
+  {
+    kind: 'deleted',
+    get label() {
+      return tv('changeDeleted');
+    },
+  },
+  {
+    kind: 'changed',
+    get label() {
+      return tv('changeChanged');
+    },
+  },
 ];
 
 /** Karşılaştırma renkleri: eklenen yeşil, silinen kırmızı, değişen turuncu. */

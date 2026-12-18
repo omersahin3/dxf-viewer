@@ -19,7 +19,10 @@ public static partial class DxfParser
             var loaded = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
             if (loaded >= 18 && Encoding.ASCII.GetString(start, 0, 18) == "AutoCAD Binary DXF")
             {
-                throw new DxfException("İkili (binary) DXF desteklenmiyor; dosyayı ASCII DXF olarak kaydedin.");
+                throw new DxfException(
+                    "İkili (binary) DXF desteklenmiyor; dosyayı ASCII DXF olarak kaydedin.",
+                    "Binary DXF is not supported; save the file as ASCII DXF."
+                );
             }
 
             var bom = loaded >= 3 && start[0] == 0xEF && start[1] == 0xBB && start[2] == 0xBF;
@@ -66,7 +69,10 @@ public static partial class DxfParser
                     AtEnd = true;
                     return false;
                 }
-                throw new DxfException($"Satır {_lineNo - 1}: grup kodunun değeri eksik.");
+                throw new DxfException(
+                    $"Satır {_lineNo - 1}: grup kodunun değeri eksik.",
+                    $"Line {_lineNo - 1}: the group code has no value."
+                );
             }
             if (
                 !int.TryParse(
@@ -78,7 +84,8 @@ public static partial class DxfParser
             )
             {
                 throw new DxfException(
-                    $"Satır {_lineNo - 1}: geçersiz grup kodu '{codeLine.Trim()}'. Dosya geçerli bir ASCII DXF değil."
+                    $"Satır {_lineNo - 1}: geçersiz grup kodu '{codeLine.Trim()}'. Dosya geçerli bir ASCII DXF değil.",
+                    $"Line {_lineNo - 1}: invalid group code '{codeLine.Trim()}'. The file is not a valid ASCII DXF."
                 );
             }
 

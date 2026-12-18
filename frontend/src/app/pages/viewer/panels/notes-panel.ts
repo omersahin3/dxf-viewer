@@ -3,11 +3,13 @@ import { FormsModule } from '@angular/forms';
 import { Api } from '../../../core/api';
 import { LocalDatePipe } from '../../../core/format';
 import { errorMessage } from '../../../core/http';
+import { t } from '../../../core/i18n';
 import { MessageService } from '../../../core/messages';
 import { Markup, ProjectFile } from '../../../core/models';
 import { Overlay } from '../disciplines';
-import { MARKUP_ICONS, MARKUP_LABELS } from '../markup-shapes';
+import { MARKUP_ICONS, markupLabel } from '../markup-shapes';
 import { noteColor, noteVersion, saveErrorText } from '../notes';
+import { tv } from '../texts';
 import { View } from '../types';
 
 /**
@@ -47,7 +49,9 @@ export class NotesPanel {
   readonly noteChanged = output<Markup>();
   readonly noteDeleted = output<number>();
 
-  protected readonly markupLabels = MARKUP_LABELS;
+  protected readonly t = tv;
+  protected readonly tc = t;
+  protected readonly markupLabel = markupLabel;
   protected readonly markupIcons = MARKUP_ICONS;
   /** Açıklama yazılan not. */
   protected readonly responding = signal<number | null>(null);
@@ -95,14 +99,14 @@ export class NotesPanel {
     try {
       this.noteChanged.emit(await this.api.respondMarkup(i.id, this.responseText.trim()));
       this.responding.set(null);
-      this.message.success('Açıklama kaydedildi.');
+      this.message.success(tv('responseSaved'));
     } catch (e) {
       this.message.error(saveErrorText(e));
     }
   }
 
   protected async deleteMarkup(i: Markup) {
-    if (!confirm('İşaretleme silinsin mi?')) return;
+    if (!confirm(tv('confirmDeleteMarkup'))) return;
     try {
       await this.api.deleteMarkup(i.id);
       this.noteDeleted.emit(i.id);

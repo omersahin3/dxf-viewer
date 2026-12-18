@@ -1,43 +1,49 @@
-import { Pipe, PipeTransform } from '@angular/core';
+import { computed, Pipe, PipeTransform } from '@angular/core';
+import { locale } from './i18n';
 
-const dateFormat = new Intl.DateTimeFormat('tr-TR', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-});
-const dateTimeFormat = new Intl.DateTimeFormat('tr-TR', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-const numberFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
+/** Seçili dilin biçimlendiricileri; dil değişince yeniden oluşturulur. */
+const formats = computed(() => ({
+  date: new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }),
+  dateTime: new Intl.DateTimeFormat(locale(), {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }),
+  number: new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }),
+}));
 
-@Pipe({ name: 'localDate' })
+// Pipe'lar saf değildir (pure: false): girdi aynı kalsa da dil değişince yeniden biçimlendirirler. Biçimlendiriciler
+// önbellekte olduğundan her çizimde yeniden oluşturulmaz.
+
+@Pipe({ name: 'localDate', pure: false })
 export class LocalDatePipe implements PipeTransform {
   transform(v: string | null | undefined, withTime = false): string {
     if (!v) return '—';
     const t = new Date(v);
-    return isNaN(t.getTime()) ? '—' : (withTime ? dateTimeFormat : dateFormat).format(t);
+    if (isNaN(t.getTime())) return '—';
+    const f = formats();
+    return (withTime ? f.dateTime : f.date).format(t);
   }
 }
 
-@Pipe({ name: 'localNumber' })
+@Pipe({ name: 'localNumber', pure: false })
 export class LocalNumberPipe implements PipeTransform {
   transform(v: number | null | undefined, extra = ''): string {
     return v === null || v === undefined
       ? '—'
-      : numberFormat.format(v) + (extra ? ' ' + extra : '');
+      : formats().number.format(v) + (extra ? ' ' + extra : '');
   }
 }
 
-@Pipe({ name: 'fileSize' })
+@Pipe({ name: 'fileSize', pure: false })
 export class FileSizePipe implements PipeTransform {
   transform(v: number): string {
+    const n = formats().number;
     if (v < 1024) return `${v} B`;
-    if (v < 1024 * 1024) return `${numberFormat.format(v / 1024)} KB`;
-    return `${numberFormat.format(v / 1024 / 1024)} MB`;
+    if (v < 1024 * 1024) return `${n.format(v / 1024)} KB`;
+    return `${n.format(v / 1024 / 1024)} MB`;
   }
 }
 

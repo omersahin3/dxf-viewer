@@ -1,16 +1,16 @@
 <div class="card-header">
-  <h3>Nesne bilgisi</h3>
-  <button class="btn small ghost" (click)="closed.emit()" title="Seçimi kaldır (Esc)">✕</button>
+  <h3>{{ t('entityInfo') }}</h3>
+  <button class="btn small ghost" (click)="closed.emit()" [title]="t('clearPick')">✕</button>
 </div>
 @if (pick() === 'none') {
   <div class="card-body small muted">
-    Tıklanan yerde nesne yok. Kapalı katmanlardaki nesneler seçilmez.
+    {{ t('nothingPicked') }}
   </div>
 } @else {
   <dl class="card-body properties small">
     @for (r of rows(); track r.label) {
       <dt>{{ r.label }}</dt>
-      <dd [class.text-value]="r.label === 'Yazı'">
+      <dd [class.text-value]="r.isText">
         @if (r.swatch) {
           <span class="color" [style.background]="r.swatch"></span>
         }

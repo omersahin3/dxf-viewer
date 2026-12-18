@@ -1,6 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { DxfPick } from '../../../core/models';
 import { InfoRow } from '../entity-info';
+import { tv } from '../texts';
 
 /** Bilgi aracıyla tıklanan nesnenin özellikleri (REQ-M05-23). */
 @Component({
@@ -14,4 +15,6 @@ export class InfoPanel {
   readonly rows = input.required<InfoRow[]>();
   /** Seçim kaldırıldı. */
   readonly closed = output();
+
+  protected readonly t = tv;
 }

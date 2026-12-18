@@ -1,16 +1,16 @@
 <div class="card-header">
   <h3>
-    Kat planları <span class="muted">({{ regions().length }})</span>
+    {{ t('floorPlans') }} <span class="muted">({{ regions().length }})</span>
   </h3>
-  <button class="btn small ghost" (click)="allShown.emit()">Tümü</button>
+  <button class="btn small ghost" (click)="allShown.emit()">{{ t('all') }}</button>
 </div>
 @if (regions().length > 8) {
   <div class="card-body region-filter">
     <input
       type="search"
       [(ngModel)]="filter"
-      placeholder="Kat ara (ör. B BLOK, ZEMIN)"
-      aria-label="Kat planı ara"
+      [placeholder]="t('floorSearch')"
+      [attr.aria-label]="t('floorSearchLabel')"
     />
   </div>
 }
@@ -25,6 +25,6 @@
       {{ b.name }}
     </li>
   } @empty {
-    <li class="muted small">Eşleşen kat planı yok.</li>
+    <li class="muted small">{{ t('noFloorMatch') }}</li>
   }
 </ul>

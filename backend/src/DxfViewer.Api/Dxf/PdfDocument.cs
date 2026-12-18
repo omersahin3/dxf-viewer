@@ -6,8 +6,10 @@ using System.Text.RegularExpressions;
 namespace DxfViewer.Api.Dxf;
 
 /// <summary>PDF yapısı okunamadığında (bozuk, eksik ya da desteklenmeyen dosya); ileti kullanıcıya gösterilir.</summary>
-public sealed class PdfException(string message, bool notPdf = false) : Exception(message)
+public sealed class PdfException(string tr, string en, bool notPdf = false) : Exception
 {
+    public override string Message => UiText.Of(tr, en);
+
     /// <summary>Dosya hiç PDF değil (%PDF başlığı yok); diğer durumlarda PDF bozuk ya da desteklenmiyor.</summary>
     public bool NotPdf { get; } = notPdf;
 }
@@ -86,7 +88,11 @@ public sealed partial class PdfDocument
         var at = text.IndexOf("%PDF-", StringComparison.Ordinal);
         if (at < 0)
         {
-            throw new PdfException("Dosya geçerli bir PDF değil (%PDF başlığı yok).", notPdf: true);
+            throw new PdfException(
+                "Dosya geçerli bir PDF değil (%PDF başlığı yok).",
+                "The file is not a valid PDF (no %PDF header).",
+                notPdf: true
+            );
         }
 
         Version = new string(text.Skip(at + 5).TakeWhile(c => char.IsAsciiDigit(c) || c == '.').ToArray());
@@ -103,7 +109,10 @@ public sealed partial class PdfDocument
         {
             if (offset < 0 || offset >= _file.Length || !visited.Add(offset) || visited.Count > 1000)
             {
-                throw new PdfException("Çapraz başvuru tablosunun konumu geçersiz.");
+                throw new PdfException(
+                    "Çapraz başvuru tablosunun konumu geçersiz.",
+                    "The position of the cross-reference table is invalid."
+                );
             }
 
             _file.Position = offset;
@@ -115,13 +124,16 @@ public sealed partial class PdfDocument
                 ReadXrefTable(p);
                 trailer =
                     p.ReadObject() as PdfDict
-                    ?? throw new PdfException("Çapraz başvuru tablosundan sonra trailer sözlüğü yok.");
+                    ?? throw new PdfException(
+                        "Çapraz başvuru tablosundan sonra trailer sözlüğü yok.",
+                        "There is no trailer dictionary after the cross-reference table."
+                    );
                 // Karma dosyalar: tablonun yanında, yeni okuyucular için bir çapraz başvuru akışı da bulunur.
                 if (trailer.Long("XRefStm") is { } stm && stm > 0 && stm < _file.Length && visited.Add(stm))
                 {
                     ReadXrefStream(
                         ReadIndirectAt(stm, null) as PdfStreamObject
-                            ?? throw new PdfException("XRefStm bir akış değil.")
+                            ?? throw new PdfException("XRefStm bir akış değil.", "XRefStm is not a stream.")
                     );
                 }
             }
@@ -130,7 +142,10 @@ public sealed partial class PdfDocument
                 var s = ReadIndirectAt(offset, null) as PdfStreamObject;
                 if (s?.Dict.Name("Type") != "XRef")
                 {
-                    throw new PdfException("Çapraz başvuru tablosu ya da akışı bulunamadı.");
+                    throw new PdfException(
+                        "Çapraz başvuru tablosu ya da akışı bulunamadı.",
+                        "No cross-reference table or stream was found."
+                    );
                 }
 
                 ReadXrefStream(s);
@@ -150,7 +165,7 @@ public sealed partial class PdfDocument
         }
         if (!_trailer.ContainsKey("Root"))
         {
-            throw new PdfException("PDF kataloğu (/Root) bulunamadı.");
+            throw new PdfException("PDF kataloğu (/Root) bulunamadı.", "The PDF catalog (/Root) was not found.");
         }
     }
 
@@ -164,13 +179,16 @@ public sealed partial class PdfDocument
         var at = text.LastIndexOf("startxref", StringComparison.Ordinal);
         if (at < 0)
         {
-            throw new PdfException("PDF dosya sonu (startxref) bulunamadı; dosya eksik ya da yarıda kesilmiş.");
+            throw new PdfException(
+                "PDF dosya sonu (startxref) bulunamadı; dosya eksik ya da yarıda kesilmiş.",
+                "The PDF end of file (startxref) was not found; the file is incomplete or truncated."
+            );
         }
 
         var digits = new string(text[(at + 9)..].SkipWhile(char.IsWhiteSpace).TakeWhile(char.IsAsciiDigit).ToArray());
         return long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var offset)
             ? offset
-            : throw new PdfException("startxref değeri okunamadı.");
+            : throw new PdfException("startxref değeri okunamadı.", "Could not read the startxref value.");
     }
 
     /// <summary>Klasik tablo: alt bölümler ("ilk sayı adet"), her satır "konum kuşak n|f". Yeni kayıtlar eskileri ezmez.</summary>
@@ -192,7 +210,7 @@ public sealed partial class PdfDocument
                 || count > 10_000_000
             )
             {
-                throw new PdfException("Çapraz başvuru tablosu bozuk.");
+                throw new PdfException("Çapraz başvuru tablosu bozuk.", "The cross-reference table is corrupt.");
             }
 
             for (long i = 0; i < count; i++)
@@ -203,13 +221,13 @@ public sealed partial class PdfDocument
                     || p.ReadObject() is not PdfKeyword kind
                 )
                 {
-                    throw new PdfException("Çapraz başvuru tablosu bozuk.");
+                    throw new PdfException("Çapraz başvuru tablosu bozuk.", "The cross-reference table is corrupt.");
                 }
 
                 var number = start + i;
                 if (number > int.MaxValue)
                 {
-                    throw new PdfException("Çapraz başvuru tablosu bozuk.");
+                    throw new PdfException("Çapraz başvuru tablosu bozuk.", "The cross-reference table is corrupt.");
                 }
 
                 if (!_xref.ContainsKey((int)number))
@@ -227,7 +245,10 @@ public sealed partial class PdfDocument
         var w = (s.Dict.Get("W") as List<object?>)?.Select(x => x is long n ? (int)n : -1).ToArray();
         if (w is not { Length: 3 } || w.Any(x => x is < 0 or > 8))
         {
-            throw new PdfException("Çapraz başvuru akışının /W değeri geçersiz.");
+            throw new PdfException(
+                "Çapraz başvuru akışının /W değeri geçersiz.",
+                "The /W value of the cross-reference stream is invalid."
+            );
         }
 
         var size = s.Dict.Long("Size") ?? 0;
@@ -239,21 +260,24 @@ public sealed partial class PdfDocument
         {
             if (index[k] < 0 || index[k + 1] < 0)
             {
-                throw new PdfException("Çapraz başvuru akışının /Index değeri geçersiz.");
+                throw new PdfException(
+                    "Çapraz başvuru akışının /Index değeri geçersiz.",
+                    "The /Index value of the cross-reference stream is invalid."
+                );
             }
 
             for (long i = 0; i < index[k + 1]; i++, at += row)
             {
                 if (at + row > data.Length)
                 {
-                    throw new PdfException("Çapraz başvuru akışı eksik.");
+                    throw new PdfException("Çapraz başvuru akışı eksik.", "The cross-reference stream is incomplete.");
                 }
 
                 var type = w[0] == 0 ? 1 : Field(data, at, w[0]);
                 var number = index[k] + i;
                 if (number > int.MaxValue)
                 {
-                    throw new PdfException("Çapraz başvuru akışı bozuk.");
+                    throw new PdfException("Çapraz başvuru akışı bozuk.", "The cross-reference stream is corrupt.");
                 }
 
                 if (!_xref.ContainsKey((int)number))
@@ -301,7 +325,10 @@ public sealed partial class PdfDocument
 
         if (!_resolving.Add(r.Number))
         {
-            throw new PdfException("PDF nesneleri birbirine döngüsel başvuruyor.");
+            throw new PdfException(
+                "PDF nesneleri birbirine döngüsel başvuruyor.",
+                "PDF objects refer to each other in a loop."
+            );
         }
 
         try
@@ -326,7 +353,7 @@ public sealed partial class PdfDocument
     {
         if (offset < 0 || offset >= _file.Length)
         {
-            throw new PdfException("Nesne konumu dosyanın dışında.");
+            throw new PdfException("Nesne konumu dosyanın dışında.", "An object position is outside the file.");
         }
 
         _file.Position = offset;
@@ -338,13 +365,19 @@ public sealed partial class PdfDocument
         )
         {
             throw new PdfException(
-                $"{expectedNumber?.ToString(CultureInfo.InvariantCulture) ?? "Bir"} numaralı nesne beklenen konumda değil; çapraz başvuru tablosu bozuk."
+                $"{expectedNumber?.ToString(CultureInfo.InvariantCulture) ?? "Bir"} numaralı nesne beklenen konumda değil; çapraz başvuru tablosu bozuk.",
+                expectedNumber is { } n
+                    ? $"Object {n.ToString(CultureInfo.InvariantCulture)} is not at the expected position; the cross-reference table is corrupt."
+                    : "An object is not at the expected position; the cross-reference table is corrupt."
             );
         }
 
         if (expectedNumber is { } expected && number != expected)
         {
-            throw new PdfException($"{expected} numaralı nesne beklenen konumda değil; çapraz başvuru tablosu bozuk.");
+            throw new PdfException(
+                $"{expected} numaralı nesne beklenen konumda değil; çapraz başvuru tablosu bozuk.",
+                $"Object {expected} is not at the expected position; the cross-reference table is corrupt."
+            );
         }
 
         var value = p.ReadObject();
@@ -379,7 +412,10 @@ public sealed partial class PdfDocument
             var s = Resolve(new PdfRef(streamNumber, 0)) as PdfStreamObject;
             if (s?.Dict.Name("Type") != "ObjStm")
             {
-                throw new PdfException("Sıkıştırılmış nesne akışı bulunamadı.");
+                throw new PdfException(
+                    "Sıkıştırılmış nesne akışı bulunamadı.",
+                    "The compressed object stream was not found."
+                );
             }
 
             var n = s.Dict.Long("N") ?? 0;
@@ -387,7 +423,7 @@ public sealed partial class PdfDocument
             var data = DecodeAll(s);
             if (n < 0 || n > 1_000_000 || first < 0 || first > data.Length)
             {
-                throw new PdfException("Nesne akışının başlığı geçersiz.");
+                throw new PdfException("Nesne akışının başlığı geçersiz.", "The object stream header is invalid.");
             }
 
             var header = new PdfParser(new ArraySource(data));
@@ -401,7 +437,7 @@ public sealed partial class PdfDocument
                     || first + at > data.Length
                 )
                 {
-                    throw new PdfException("Nesne akışının başlığı geçersiz.");
+                    throw new PdfException("Nesne akışının başlığı geçersiz.", "The object stream header is invalid.");
                 }
 
                 offsets[i] = (int)at;
@@ -410,7 +446,10 @@ public sealed partial class PdfDocument
         }
         if (index < 0 || index >= objectStream.Offsets.Length)
         {
-            throw new PdfException("Nesne akışında olmayan nesneye başvuru.");
+            throw new PdfException(
+                "Nesne akışında olmayan nesneye başvuru.",
+                "Reference to an object that is not in the object stream."
+            );
         }
 
         var source = new ArraySource(objectStream.Data) { Position = objectStream.First + objectStream.Offsets[index] };
@@ -427,10 +466,15 @@ public sealed partial class PdfDocument
             return known;
         }
 
-        var length = Resolve(s.Dict.Get("Length")) as long? ?? throw new PdfException("Akışın uzunluğu (/Length) yok.");
+        var length =
+            Resolve(s.Dict.Get("Length")) as long?
+            ?? throw new PdfException("Akışın uzunluğu (/Length) yok.", "The stream has no length (/Length).");
         if (length < 0 || s.Offset + length > _file.Length)
         {
-            throw new PdfException("Akışın uzunluğu (/Length) dosyanın dışına taşıyor.");
+            throw new PdfException(
+                "Akışın uzunluğu (/Length) dosyanın dışına taşıyor.",
+                "The stream length (/Length) runs past the end of the file."
+            );
         }
 
         _file.Position = s.Offset + length;
@@ -438,7 +482,10 @@ public sealed partial class PdfDocument
         p.SkipWhite();
         if (!p.TryKeyword("endstream"))
         {
-            throw new PdfException("Akışın uzunluğu (/Length) hatalı: verinin sonunda endstream yok.");
+            throw new PdfException(
+                "Akışın uzunluğu (/Length) hatalı: verinin sonunda endstream yok.",
+                "The stream length (/Length) is wrong: there is no endstream after the data."
+            );
         }
 
         s.Length = length;
@@ -456,7 +503,10 @@ public sealed partial class PdfDocument
         {
             if (copy.Length + n > MaxDecodedBytes)
             {
-                throw new PdfException("PDF içindeki sıkıştırılmış veri çok büyük.");
+                throw new PdfException(
+                    "PDF içindeki sıkıştırılmış veri çok büyük.",
+                    "The compressed data in the PDF is too large."
+                );
             }
 
             copy.Write(buffer, 0, n);
@@ -472,7 +522,10 @@ public sealed partial class PdfDocument
             null => [],
             PdfName name => [name.Value],
             List<object?> list => list.Select(x => (Resolve(x) as PdfName?)?.Value ?? "").ToList(),
-            _ => throw new PdfException("Akışın süzgeç (/Filter) değeri geçersiz."),
+            _ => throw new PdfException(
+                "Akışın süzgeç (/Filter) değeri geçersiz.",
+                "The stream filter (/Filter) value is invalid."
+            ),
         };
         var parameters = Resolve(s.Dict.Get("DecodeParms")) switch
         {
@@ -485,7 +538,10 @@ public sealed partial class PdfDocument
             data = filters[i] switch
             {
                 "FlateDecode" or "Fl" => Inflate(data),
-                var other => throw new PdfException($"Desteklenmeyen PDF sıkıştırması: {other}."),
+                var other => throw new PdfException(
+                    $"Desteklenmeyen PDF sıkıştırması: {other}.",
+                    $"Unsupported PDF compression: {other}."
+                ),
             };
             if (i < parameters.Count && parameters[i] is { } parms && (parms.Long("Predictor") ?? 1) > 1)
             {
@@ -516,7 +572,7 @@ public sealed partial class PdfDocument
         var predictor = parms.Long("Predictor") ?? 1;
         if (predictor < 10)
         {
-            throw new PdfException("Desteklenmeyen PDF tahmincisi (TIFF).");
+            throw new PdfException("Desteklenmeyen PDF tahmincisi (TIFF).", "Unsupported PDF predictor (TIFF).");
         }
 
         var colors = (int)Math.Clamp(parms.Long("Colors") ?? 1, 1, 32);
@@ -546,7 +602,10 @@ public sealed partial class PdfDocument
                         2 => up,
                         3 => (left + up) / 2,
                         4 => Paeth(left, up, corner),
-                        _ => throw new PdfException("PNG tahmincisinin satır süzgeci geçersiz."),
+                        _ => throw new PdfException(
+                            "PNG tahmincisinin satır süzgeci geçersiz.",
+                            "Invalid row filter in the PNG predictor."
+                        ),
                     }
                 );
             }
@@ -569,7 +628,8 @@ public sealed partial class PdfDocument
     // ---------------- Katalog, üst veri ve gömülü dosyalar ----------------
 
     private PdfDict Catalog =>
-        Resolve(_trailer.Get("Root")) as PdfDict ?? throw new PdfException("PDF kataloğu okunamadı.");
+        Resolve(_trailer.Get("Root")) as PdfDict
+        ?? throw new PdfException("PDF kataloğu okunamadı.", "Could not read the PDF catalog.");
 
     [GeneratedRegex(@"pdfaid:part\s*(?:=\s*[""']|>)\s*(\d)", RegexOptions.IgnoreCase)]
     private static partial Regex PdfAPartPattern();
@@ -669,7 +729,10 @@ public sealed partial class PdfDocument
     {
         if (depth > MaxDepth || --budget < 0)
         {
-            throw new PdfException("PDF ad ağacı çok derin ya da çok büyük.");
+            throw new PdfException(
+                "PDF ad ağacı çok derin ya da çok büyük.",
+                "The PDF name tree is too deep or too large."
+            );
         }
 
         if (node is PdfRef r && !visited.Add(r.Number))
@@ -703,7 +766,10 @@ public sealed partial class PdfDocument
     {
         if (depth > MaxDepth || --budget < 0)
         {
-            throw new PdfException("PDF sayfa ağacı çok derin ya da çok büyük.");
+            throw new PdfException(
+                "PDF sayfa ağacı çok derin ya da çok büyük.",
+                "The PDF page tree is too deep or too large."
+            );
         }
 
         if (node is PdfRef r && !visited.Add(r.Number))
@@ -931,7 +997,7 @@ internal sealed class PdfParser(ByteSource source)
     {
         if (depth > MaxDepth)
         {
-            throw new PdfException("PDF nesneleri çok derin iç içe.");
+            throw new PdfException("PDF nesneleri çok derin iç içe.", "PDF objects are nested too deeply.");
         }
 
         SkipWhite();
@@ -939,7 +1005,7 @@ internal sealed class PdfParser(ByteSource source)
         switch (c)
         {
             case -1:
-                throw new PdfException("PDF dosyası beklenmedik yerde bitiyor.");
+                throw new PdfException("PDF dosyası beklenmedik yerde bitiyor.", "The PDF file ends unexpectedly.");
             case '/':
                 source.Read();
                 return ReadName();
@@ -971,7 +1037,7 @@ internal sealed class PdfParser(ByteSource source)
                 source.Read();
                 return ReadDictionary(depth);
             case ')' or '>' or ']' or '{' or '}':
-                throw new PdfException("PDF sözdizimi hatalı.");
+                throw new PdfException("PDF sözdizimi hatalı.", "PDF syntax error.");
         }
         if (char.IsAsciiDigit((char)c) || c is '+' or '-' or '.')
         {
@@ -1079,14 +1145,17 @@ internal sealed class PdfParser(ByteSource source)
         {
             if (bytes.Count > MaxStringBytes)
             {
-                throw new PdfException("PDF dizgesi çok uzun.");
+                throw new PdfException("PDF dizgesi çok uzun.", "A PDF string is too long.");
             }
 
             var c = source.Read();
             switch (c)
             {
                 case -1:
-                    throw new PdfException("PDF dizgesi kapanmadan dosya bitiyor.");
+                    throw new PdfException(
+                        "PDF dizgesi kapanmadan dosya bitiyor.",
+                        "The file ends before a PDF string is closed."
+                    );
                 case '(':
                     nesting++;
                     bytes.Add((byte)c);
@@ -1151,7 +1220,10 @@ internal sealed class PdfParser(ByteSource source)
                     break;
                 }
                 case -1:
-                    throw new PdfException("PDF dizgesi kapanmadan dosya bitiyor.");
+                    throw new PdfException(
+                        "PDF dizgesi kapanmadan dosya bitiyor.",
+                        "The file ends before a PDF string is closed."
+                    );
                 default:
                     bytes.Add((byte)e);
                     break;
@@ -1168,7 +1240,10 @@ internal sealed class PdfParser(ByteSource source)
             var c = source.Read();
             if (c == -1)
             {
-                throw new PdfException("PDF onaltılık dizgesi kapanmadan dosya bitiyor.");
+                throw new PdfException(
+                    "PDF onaltılık dizgesi kapanmadan dosya bitiyor.",
+                    "The file ends before a PDF hex string is closed."
+                );
             }
 
             if (c == '>')
@@ -1193,7 +1268,7 @@ internal sealed class PdfParser(ByteSource source)
             }
             if (bytes.Count > MaxStringBytes)
             {
-                throw new PdfException("PDF dizgesi çok uzun.");
+                throw new PdfException("PDF dizgesi çok uzun.", "A PDF string is too long.");
             }
         }
         if (high >= 0)
@@ -1215,20 +1290,20 @@ internal sealed class PdfParser(ByteSource source)
                 source.Read();
                 if (source.Read() != '>')
                 {
-                    throw new PdfException("PDF sözlüğü hatalı kapanıyor.");
+                    throw new PdfException("PDF sözlüğü hatalı kapanıyor.", "A PDF dictionary is closed incorrectly.");
                 }
 
                 return dict;
             }
             if (ReadObject(depth + 1) is not PdfName key)
             {
-                throw new PdfException("PDF sözlüğünde anahtar ad değil.");
+                throw new PdfException("PDF sözlüğünde anahtar ad değil.", "A PDF dictionary key is not a name.");
             }
 
             var value = ReadObject(depth + 1);
             if (value is PdfKeyword)
             {
-                throw new PdfException("PDF sözlüğünde değer eksik.");
+                throw new PdfException("PDF sözlüğünde değer eksik.", "A PDF dictionary value is missing.");
             }
 
             dict[key.Value] = value;

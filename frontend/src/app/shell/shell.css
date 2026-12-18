@@ -45,6 +45,35 @@ nav a.active {
   color: var(--menu-text);
   opacity: 0.75;
 }
+.lang {
+  display: flex;
+  padding: 2px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--menu-active) 55%, transparent);
+}
+.lang button {
+  border: 0;
+  border-radius: 5px;
+  padding: 4px 9px;
+  background: none;
+  color: var(--menu-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.lang button:hover {
+  color: #fff;
+}
+.lang button.active {
+  background: var(--menu-active);
+  color: #fff;
+}
+.lang button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
 .content {
   padding: 24px;
   max-width: 1680px;

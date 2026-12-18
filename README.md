@@ -1,22 +1,23 @@
-# DXF Workbench
+# DXF Viewer
 
 **View, compare and mark up DXF and PDF/A drawing sheets in the browser, and package DXF drawings into archival PDF/A-3.**
 
-DXF Workbench is a local web application for design review meetings:
+DXF Viewer is a local web application for design review meetings:
 - Drop a project's sheets in and open them with AutoCAD-level fidelity.
 - See exactly which objects changed between two versions.
 - Overlay disciplines, measure and leave notes. The original files never change.
 
 You can run it from source with a single script, or as a single Windows `.exe`.
 
-[![Download for Windows](https://img.shields.io/github/v/release/omersahin3/dxf-workbench?label=download&logo=windows&color=2ea043)](https://github.com/omersahin3/dxf-workbench/releases/latest)
+[![Download for Windows](https://img.shields.io/github/v/release/omersahin3/dxf-viewer?label=download&logo=windows&color=2ea043)](https://github.com/omersahin3/dxf-viewer/releases/latest)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
 ![Angular 22](https://img.shields.io/badge/Angular-22-DD0031)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57)
 ![Windows](https://img.shields.io/badge/desktop-Windows%20exe-0078D4)
 
-> The user interface is in Turkish; there the app is called **DXF Görüntüleyici**. The screenshots use synthetic sample
-> sheets that the test suite generates, not real project data.
+> The interface is in English and Turkish: switch with **TR / EN** in the top bar. It starts in your browser's language,
+> and in Turkish the app is called **DXF Görüntüleyici**. The screenshots show the Turkish interface with synthetic
+> sample sheets that the test suite generates, not real project data.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.png">
@@ -25,13 +26,13 @@ You can run it from source with a single script, or as a single Windows `.exe`.
 
 ## Download
 
-**[⬇ Download dxf-viewer.exe](https://github.com/omersahin3/dxf-workbench/releases/latest/download/dxf-viewer.exe)**:
+**[⬇ Download dxf-viewer.exe](https://github.com/omersahin3/dxf-viewer/releases/latest/download/dxf-viewer.exe)**:
 Windows 10 or 11, 64-bit, about 52 MB. Nothing to install, and no .NET or Node.js needed.
 
 1. Download the file and double-click it. The app opens in its own window; closing the window stops it.
 2. The exe is not code-signed, so Windows SmartScreen may say *"Windows protected your PC"* the first time. Choose
    **More info → Run anyway**. The SHA-256 checksum of the file is on the
-   [release page](https://github.com/omersahin3/dxf-workbench/releases/latest) if you want to check your download.
+   [release page](https://github.com/omersahin3/dxf-viewer/releases/latest) if you want to check your download.
 3. Two sample projects with synthetic sheets are included, so you can try the viewer, version comparison and notes
    right away. Create a project and drag your own DXF or PDF sheets into it.
 
@@ -70,6 +71,8 @@ Your data stays on your computer, in `%LOCALAPPDATA%\dxf-viewer`. To remove the 
 - **Large drawings.** A streaming parser, background preparation and a compressed on-disk cache let drawings over
   100 MB with hundreds of layers open in seconds.
 - **Single exe.** The target machine needs neither .NET nor Node.js.
+- **English and Turkish.** The interface, the packager, and the error and warning messages from the server follow the
+  language you choose.
 
 ## Projects and versions
 
@@ -198,8 +201,8 @@ Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download) (LTS) and a s
 LTS release: 22.22.3+, 24.15+ or 26 (the range Angular 22.3 accepts; developed with Node 24).
 
 ```powershell
-git clone https://github.com/omersahin3/dxf-workbench.git
-cd dxf-workbench
+git clone https://github.com/omersahin3/dxf-viewer.git
+cd dxf-viewer
 powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
@@ -223,7 +226,7 @@ database in `backend/src/DxfViewer.Api/data/viewer`. Two options are available:
 ## Desktop package (single exe)
 
 A single-file build for Windows machines that have neither .NET nor Node.js installed. A ready-made build is on the
-[Releases](https://github.com/omersahin3/dxf-workbench/releases/latest) page (see [Download](#download)); to build it
+[Releases](https://github.com/omersahin3/dxf-viewer/releases/latest) page (see [Download](#download)); to build it
 yourself:
 
 ```powershell
@@ -312,8 +315,12 @@ assets/readme/                README screenshots
 live in the services. A `BusinessRuleException` becomes a 400 response and a `NotFoundException` a 404. Every error
 response, including malformed JSON and missing parameters or files, has the shape `{ "message": "…", "status": … }`.
 
-**Naming.** Classes, methods, fields, API routes and configuration keys are named in English. Comments and UI text are
-in Turkish.
+**Naming.** Classes, methods, fields, API routes and configuration keys are named in English. Comments are in Turkish.
+
+**Languages.** The UI text is in Turkish and English. The Angular app keeps both languages side by side in typed text
+tables (`core/i18n.ts`, `pages/viewer/texts.ts`), so a missing translation is a compile error. The packager page uses the
+same language setting. The API writes its error and warning messages in the language of the request's
+`Accept-Language` header, which the UI sends (`UiText`); without the header they are in Turkish.
 
 | Endpoint | Purpose |
 |---|---|

@@ -824,7 +824,10 @@ public static class DxfCompare
         if (before.Unit != after.Unit)
         {
             warnings.Add(
-                $"Çizim birimleri farklı ({UnitName(before.Unit)} / {UnitName(after.Unit)}); karşılaştırma güvenilir olmayabilir."
+                UiText.Of(
+                    $"Çizim birimleri farklı ({UnitName(before.Unit)} / {UnitName(after.Unit)}); karşılaştırma güvenilir olmayabilir.",
+                    $"The drawing units differ ({UnitName(before.Unit)} / {UnitName(after.Unit)}); the comparison may not be reliable."
+                )
             );
         }
 
@@ -835,7 +838,10 @@ public static class DxfCompare
         )
         {
             warnings.Add(
-                "İki çizimin alanları örtüşmüyor: koordinat sistemi veya orijin farklı olabilir, karşılaştırma güvenilir olmayabilir."
+                UiText.Of(
+                    "İki çizimin alanları örtüşmüyor: koordinat sistemi veya orijin farklı olabilir, karşılaştırma güvenilir olmayabilir.",
+                    "The areas of the two drawings do not overlap: the coordinate system or origin may differ, so the comparison may not be reliable."
+                )
             );
         }
         else
@@ -844,9 +850,14 @@ public static class DxfCompare
             if (larger >= 50 && unchanged < larger * 0.1)
             {
                 warnings.Add(
-                    $"İki çizimin nesnelerinin yalnızca %{100.0 * unchanged / larger:0.#}'i eşleşti: çizimler birbirinin revizyonu "
-                        + "olmayabilir ya da yeniden oluşturulmuş olabilir, karşılaştırma güvenilir olmayabilir. Birbirinden bağımsız "
-                        + "çizimleri gözle karşılaştırmak için Disiplinler panelinden üst üste açın."
+                    UiText.Of(
+                        $"İki çizimin nesnelerinin yalnızca %{100.0 * unchanged / larger:0.#}'i eşleşti: çizimler birbirinin revizyonu "
+                            + "olmayabilir ya da yeniden oluşturulmuş olabilir, karşılaştırma güvenilir olmayabilir. Birbirinden bağımsız "
+                            + "çizimleri gözle karşılaştırmak için Disiplinler panelinden üst üste açın.",
+                        $"Only {100.0 * unchanged / larger:0.#}% of the objects of the two drawings matched: the drawings may not be "
+                            + "revisions of each other or may have been recreated, so the comparison may not be reliable. To compare "
+                            + "unrelated drawings by eye, overlay them from the Disciplines panel."
+                    )
                 );
             }
         }
@@ -859,7 +870,7 @@ public static class DxfCompare
             4 => "mm",
             5 => "cm",
             6 => "m",
-            null or 0 => "birimsiz",
-            _ => $"kod {unit}",
+            null or 0 => UiText.Of("birimsiz", "unitless"),
+            _ => UiText.Of($"kod {unit}", $"code {unit}"),
         };
 }

@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { PageTitle } from './core/title';
 import { Shell } from './shell/shell';
 
 export const routes: Routes = [
@@ -8,17 +9,17 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        title: 'Projeler · DXF Görüntüleyici',
+        title: 'titleProjects' satisfies PageTitle,
         loadComponent: () => import('./pages/projects').then((m) => m.Projects),
       },
       {
         path: 'projects/:id',
-        title: 'Proje · DXF Görüntüleyici',
+        title: 'titleProject' satisfies PageTitle,
         loadComponent: () => import('./pages/project').then((m) => m.ProjectPage),
       },
       {
         path: 'projects/:id/view/:fileId',
-        title: 'Pafta · DXF Görüntüleyici',
+        title: 'titleSheet' satisfies PageTitle,
         loadComponent: () => import('./pages/viewer/viewer').then((m) => m.Viewer),
       },
     ],

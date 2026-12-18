@@ -27,12 +27,18 @@ public static partial class DxfParser
     /// </summary>
     public static string? CheckStructure(Stream stream)
     {
-        const string NotDxf = "Dosya geçerli bir DXF değil: DXF dosyası bir SECTION kaydıyla başlamalıdır.";
+        var notDxf = UiText.Of(
+            "Dosya geçerli bir DXF değil: DXF dosyası bir SECTION kaydıyla başlamalıdır.",
+            "The file is not a valid DXF: a DXF file must start with a SECTION record."
+        );
         var head = new byte[4096];
         var loaded = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
         if (loaded >= 18 && Encoding.ASCII.GetString(head, 0, 18) == "AutoCAD Binary DXF")
         {
-            return "İkili (binary) DXF desteklenmiyor; dosyayı CAD programında ASCII DXF olarak kaydedin.";
+            return UiText.Of(
+                "İkili (binary) DXF desteklenmiyor; dosyayı CAD programında ASCII DXF olarak kaydedin.",
+                "Binary DXF is not supported; save the file as ASCII DXF in your CAD program."
+            );
         }
 
         var bom = loaded >= 3 && head[0] == 0xEF && head[1] == 0xBB && head[2] == 0xBF;
@@ -48,14 +54,14 @@ public static partial class DxfParser
 
             if (code != "0" || !lines[i + 1].Trim().Equals("SECTION", StringComparison.OrdinalIgnoreCase))
             {
-                return NotDxf;
+                return notDxf;
             }
 
             break;
         }
         if (loaded == 0 || lines.All(string.IsNullOrWhiteSpace))
         {
-            return "Boş dosya yüklenemez.";
+            return UiText.Of("Boş dosya yüklenemez.", "An empty file cannot be uploaded.");
         }
 
         if (!stream.CanSeek)
@@ -78,8 +84,12 @@ public static partial class DxfParser
             return null;
         }
 
-        return "Dosya eksik ya da yarıda kesilmiş: DXF dosya sonu (EOF) bulunamadı. Dosya kopyalama veya aktarım sırasında "
-            + "kesilmiş olabilir; çizimi CAD programında yeniden kaydedip tekrar yükleyin.";
+        return UiText.Of(
+            "Dosya eksik ya da yarıda kesilmiş: DXF dosya sonu (EOF) bulunamadı. Dosya kopyalama veya aktarım sırasında "
+                + "kesilmiş olabilir; çizimi CAD programında yeniden kaydedip tekrar yükleyin.",
+            "The file is incomplete or truncated: the DXF end of file (EOF) was not found. It may have been cut off while "
+                + "copying or transferring; save the drawing again in your CAD program and upload it again."
+        );
     }
 
     /// <summary>DXF sürüm kodları ($ACADVER) ve karşılık gelen AutoCAD sürümleri.</summary>
@@ -141,7 +151,7 @@ public static partial class DxfParser
         using var reader = new PairReader(stream);
         if (!reader.Advance())
         {
-            throw new DxfException("DXF dosyası boş.");
+            throw new DxfException("DXF dosyası boş.", "The DXF file is empty.");
         }
 
         var d = new ParserState();
@@ -191,7 +201,10 @@ public static partial class DxfParser
             }
             if (reader.AtEnd)
             {
-                throw new DxfException($"{section} bölümü kapatılmamış (ENDSEC yok).");
+                throw new DxfException(
+                    $"{section} bölümü kapatılmamış (ENDSEC yok).",
+                    $"The {section} section is not closed (no ENDSEC)."
+                );
             }
 
             reader.Advance();

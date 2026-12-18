@@ -1,10 +1,10 @@
 <div class="card-header">
   <h3>
-    İşaretlemeler <span class="muted">({{ markups().length }})</span>
+    {{ t('markups') }} <span class="muted">({{ markups().length }})</span>
   </h3>
   <label class="checkbox small"
     ><input type="checkbox" [ngModel]="showResolved()" (ngModelChange)="showResolved.set($event)" />
-    Çözülenler</label
+    {{ t('resolvedShown') }}</label
   >
 </div>
 @if (previousCount()) {
@@ -15,23 +15,23 @@
         [ngModel]="showPrevious()"
         (ngModelChange)="showPrevious.set($event)"
       />
-      Önceki sürümlerin notları <span class="muted">({{ previousCount() }})</span></label
+      {{ t('previousNotes') }} <span class="muted">({{ previousCount() }})</span></label
     >
   </div>
 }
 @if (mode() === 'pdf') {
   <div class="card-body stack" style="border-bottom: 1px solid var(--line)">
     <div class="row">
-      <label class="small" for="sayfa">Sayfa</label>
-      <input id="sayfa" type="number" min="1" [(ngModel)]="pdfPage" style="width: 80px" />
+      <label class="small" for="pdf-page">{{ t('page') }}</label>
+      <input id="pdf-page" type="number" min="1" [(ngModel)]="pdfPage" style="width: 80px" />
     </div>
-    <textarea [(ngModel)]="noteText" rows="2" placeholder="Pafta için not…"></textarea>
+    <textarea [(ngModel)]="noteText" rows="2" [placeholder]="t('sheetNote')"></textarea>
     <button
       class="btn small primary"
       (click)="noteSaved.emit()"
       [disabled]="saving() || !noteText().trim()"
     >
-      Not ekle
+      {{ t('addNote') }}
     </button>
   </div>
 }
@@ -48,7 +48,7 @@
       <div class="spacer">
         <div>
           @if (version(i); as v) {
-            <span class="badge info version-tag" [title]="'Bu not ' + v + '. sürüme bırakıldı'"
+            <span class="badge info version-tag" [title]="t('noteOnVersion', { version: v })"
               >v{{ v }}</span
             >
           }
@@ -57,30 +57,30 @@
               class="badge discipline-tag"
               [style.border-color]="k.color"
               [style.color]="k.color"
-              [title]="'Bu not ' + k.code + ' disiplinine ait'"
+              [title]="t('noteDiscipline', { code: k.code })"
               >{{ k.code }}</span
             >
           }
           @if (i.kind) {
-            <span class="kind" [title]="markupLabels[i.kind]">{{ markupIcons[i.kind] }}</span>
+            <span class="kind" [title]="markupLabel(i.kind)">{{ markupIcons[i.kind] }}</span>
           }
-          {{ i.text || markupLabels[i.kind ?? 'pin'] }}
+          {{ i.text || markupLabel(i.kind ?? 'pin') }}
         </div>
         <div class="small muted">
           {{ i.author }} · {{ i.date | localDate: true }}
           @if (mode() === 'pdf') {
-            · s. {{ i.page }}
+            · {{ t('pageShort', { page: i.page ?? '' }) }}
           }
         </div>
         @if (i.response && responding() !== i.id) {
           <div class="response small">
-            <strong>Açıklama:</strong> {{ i.response }}
+            <strong>{{ t('response') }}</strong> {{ i.response }}
             <div class="muted">{{ i.responseBy }} · {{ i.responseAt | localDate: true }}</div>
           </div>
         }
         @if (i.isResolved && i.resolvedBy) {
           <div class="small muted">
-            Kapatan: {{ i.resolvedBy }} · {{ i.resolvedAt | localDate: true }}
+            {{ t('resolvedBy') }} {{ i.resolvedBy }} · {{ i.resolvedAt | localDate: true }}
           </div>
         }
         @if (responding() === i.id) {
@@ -90,12 +90,12 @@
             <textarea
               [(ngModel)]="responseText"
               rows="2"
-              placeholder="Bu nota açıklamanız…"
-              aria-label="Açıklama"
+              [placeholder]="t('responsePlaceholder')"
+              [attr.aria-label]="t('responseLabel')"
             ></textarea>
             <div class="row" style="justify-content: flex-end">
-              <button class="btn small" (click)="responding.set(null)">Vazgeç</button>
-              <button class="btn small primary" (click)="saveResponse(i)">Kaydet</button>
+              <button class="btn small" (click)="responding.set(null)">{{ tc('cancel') }}</button>
+              <button class="btn small primary" (click)="saveResponse(i)">{{ tc('save') }}</button>
             </div>
           </div>
         } @else if (!i.isResolved) {
@@ -103,7 +103,7 @@
             class="btn small ghost link-button"
             (click)="startResponse(i); $event.stopPropagation()"
           >
-            {{ i.response ? 'Açıklamayı düzenle' : 'Açıklama yaz' }}
+            {{ i.response ? t('editResponse') : t('writeResponse') }}
           </button>
         }
       </div>
@@ -111,7 +111,7 @@
         <button
           class="btn small ghost"
           (click)="toggleResolved(i); $event.stopPropagation()"
-          [title]="i.isResolved ? 'Notu yeniden aç' : 'Notu kapat'"
+          [title]="i.isResolved ? t('reopenNote') : t('resolveNote')"
         >
           {{ i.isResolved ? '↺' : '✓' }}
         </button>
@@ -119,7 +119,7 @@
           <button
             class="btn small ghost danger"
             (click)="deleteMarkup(i); $event.stopPropagation()"
-            title="İşaretlemeyi sil"
+            [title]="t('deleteMarkup')"
           >
             🗑
           </button>
@@ -128,12 +128,12 @@
     </li>
   } @empty {
     <li class="muted small">
-      Henüz işaretleme yok.
+      {{ t('noMarkups') }}
       @if (mode() === 'dxf') {
-        "✏ İşaretle" ile hatalı yerleri işaretleyip not ekleyebilirsiniz.
+        {{ t('noMarkupsDxf') }}
       }
       @if (hasBothViews()) {
-        DXF ve PDF görünümlerinin notları ayrı tutulur.
+        {{ t('notesSeparate') }}
       }
     </li>
   }

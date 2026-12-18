@@ -1,52 +1,52 @@
 <div class="page-header" style="margin-bottom: 14px">
   <div>
-    <a [routerLink]="['/projects', id()]" class="small">← Proje dosyaları</a>
-    <h1 style="margin-top: 6px">{{ file()?.fileName ?? 'Görüntüleyici' }}</h1>
+    <a [routerLink]="['/projects', id()]" class="small">← {{ t('backToFiles') }}</a>
+    <h1 style="margin-top: 6px">{{ file()?.fileName ?? t('viewerTitle') }}</h1>
     @if (file(); as d) {
       <p class="file-meta">
         @if (versions().length > 1) {
           <select
             class="small-select version-select"
-            aria-label="Sürüm"
+            [attr.aria-label]="t('version')"
             [ngModel]="d.id"
             (ngModelChange)="openVersion($event)"
-            title="Sürüm geçmişinden bir sürümü önizle"
+            [title]="t('versionHint')"
           >
             @for (s of versions(); track s.id) {
               <option [ngValue]="s.id">
-                Sürüm {{ s.version }}{{ s.isCurrent ? ' (güncel)' : '' }} ·
-                {{ s.uploadedAt | localDate }}
+                {{
+                  t(s.isCurrent ? 'versionCurrentOption' : 'versionOption', { version: s.version })
+                }}
+                · {{ s.uploadedAt | localDate }}
               </option>
             }
           </select>
         } @else {
-          Sürüm {{ d.version }}
+          {{ t('versionOption', { version: d.version }) }}
         }
         · {{ d.uploadedBy }} · {{ d.uploadedAt | localDate: true }}
         @if (d.embeddedDxfName) {
-          · gömülü DXF: {{ d.embeddedDxfName }}
+          · {{ t('embeddedDxf', { name: d.embeddedDxfName }) }}
         }
         @if (dxf(); as v) {
-          · DXF {{ v.dxfVersion ?? '' }} · birim: {{ unitName() }}
+          · DXF {{ v.dxfVersion ?? '' }} · {{ t('unitIs', { unit: unitName() }) }}
         }
       </p>
       @if (!d.isCurrent && currentVersion(); as c) {
         <p class="archive-note small">
-          <span class="badge warning">Arşiv sürümü</span> Bu, paftanın önceki bir sürümüdür.
-          <a [routerLink]="['/projects', id(), 'view', c.id]"
-            >Güncel sürümü (sürüm {{ c.version }}) aç</a
-          >
+          <span class="badge warning">{{ t('archiveBadge') }}</span> {{ t('archiveNote') }}
+          <a [routerLink]="['/projects', id(), 'view', c.id]">{{
+            t('openCurrent', { version: c.version })
+          }}</a>
         </p>
       }
     }
   </div>
   <div class="row">
     @if (file()?.embeddedDxfName) {
-      <button class="btn" (click)="downloadDxf()" title="PDF dosyasına gömülü DXF dosyasını indir">
-        ⤓ DXF
-      </button>
+      <button class="btn" (click)="downloadDxf()" [title]="t('downloadDxfHint')">⤓ DXF</button>
     }
-    <button class="btn" (click)="download()" [disabled]="!file()">⤓ İndir</button>
+    <button class="btn" (click)="download()" [disabled]="!file()">⤓ {{ t('download') }}</button>
   </div>
 </div>
 
@@ -55,7 +55,7 @@
 } @else {
   @if (dxfError(); as e) {
     <div class="box warning" style="margin-bottom: 12px">
-      DXF dosyası açılamadı, PDF görünümü gösteriliyor. {{ e }}
+      {{ t('dxfFailed', { error: e }) }}
     </div>
   }
   <div class="layout" #layout>
@@ -95,9 +95,9 @@
       <div class="stage" #container [class.measure-mode]="tool() !== 'pan'">
         @if (mode() === 'pdf') {
           @if (pdfUrl(); as url) {
-            <iframe [src]="url" title="PDF pafta"></iframe>
+            <iframe [src]="url" [title]="t('pdfSheet')"></iframe>
           } @else {
-            <div class="loading">Yükleniyor</div>
+            <div class="loading">{{ tc('loading') }}</div>
           }
         }
         @if (dxf()) {
@@ -118,11 +118,11 @@
             [style.display]="mode() === 'pdf' ? 'none' : null"
             aria-hidden="true"
           ></canvas>
-          @if (noteDraft(); as t) {
+          @if (noteDraft(); as draftAt) {
             <div
               class="note-box"
-              [style.left.px]="t.screen.x + 12"
-              [style.top.px]="t.screen.y + 12"
+              [style.left.px]="draftAt.screen.x + 12"
+              [style.top.px]="draftAt.screen.y + 12"
               (mousedown)="$event.stopPropagation()"
             >
               <!-- Not penceresi açılınca yazmaya hemen başlanır. -->
@@ -136,7 +136,7 @@
               <!-- eslint-enable @angular-eslint/template/no-autofocus -->
               @if (markupTargets().length > 1) {
                 <label class="small discipline-target">
-                  Disiplin:
+                  {{ t('discipline') }}
                   <select
                     class="small-select"
                     [ngModel]="markupTarget() ?? file()!.id"
@@ -149,38 +149,38 @@
                 </label>
               }
               <div class="row" style="justify-content: flex-end">
-                <button class="btn small" (click)="cancelNote()">Vazgeç</button>
+                <button class="btn small" (click)="cancelNote()">{{ tc('cancel') }}</button>
                 <button
                   class="btn small primary"
                   (click)="saveNote()"
                   [disabled]="saving() || (noteRequired() && !noteText.trim())"
                 >
-                  Kaydet
+                  {{ tc('save') }}
                 </button>
               </div>
             </div>
           }
         } @else if (mode() === 'dxf') {
-          <div class="loading">Yükleniyor — büyük çizimler ilk açılışta biraz sürebilir</div>
+          <div class="loading">{{ t('loadingLarge') }}</div>
         }
         @if (viewLoading() && mode() === 'dxf') {
-          <div class="view-loading small">Ayrıntı yükleniyor…</div>
+          <div class="view-loading small">{{ t('loadingDetail') }}</div>
         }
         @if (layoutLoading() && mode() === 'dxf') {
-          <div class="view-loading small">Düzen yükleniyor…</div>
+          <div class="view-loading small">{{ t('loadingLayout') }}</div>
         }
       </div>
 
       @if (dxf()?.layouts?.length && mode() === 'dxf') {
         <!-- Model alanı ve kağıt alanı düzenleri (AutoCAD'deki Model / Düzen sekmeleri). -->
-        <div class="space-tabs" role="tablist" aria-label="Model ve düzenler">
+        <div class="space-tabs" role="tablist" [attr.aria-label]="t('spaces')">
           <button
             class="btn small"
             role="tab"
             [class.selected]="space() === null"
             [attr.aria-selected]="space() === null"
             (click)="openSpace(null)"
-            title="Model alanı: çizimin kendisi"
+            [title]="t('modelHint')"
           >
             Model
           </button>
@@ -192,14 +192,13 @@
               [attr.aria-selected]="space() === l.index"
               (click)="openSpace(l.index)"
               [title]="
-                'Kağıt alanı düzeni: ' +
-                formatNumber(l.entityCount) +
-                ' nesne, ' +
-                l.viewportCount +
-                ' görünüm penceresi'
+                t('layoutHint', {
+                  entities: formatNumber(l.entityCount),
+                  viewports: l.viewportCount,
+                })
               "
             >
-              {{ l.name }}
+              {{ layoutName(l.name) }}
             </button>
           }
         </div>
@@ -213,9 +212,7 @@
               @if (inLayout()) {
                 {{ paperUnit() }}
                 @if (cursorModel(); as m) {
-                  <span
-                    class="muted"
-                    title="İmlecin altındaki görünüm penceresinin gösterdiği model noktası"
+                  <span class="muted" [title]="t('cursorModelHint')"
                     >→ model X {{ m.x.toFixed(2) }} · Y {{ m.y.toFixed(2) }}</span
                   >
                 }
@@ -226,60 +223,59 @@
           </span>
           @if (inLayout() && measuredLength() !== null) {
             <span
-              >Ölçülen mesafe: <strong>{{ measuredText() }}</strong></span
+              >{{ t('measuredDistance') }} <strong>{{ measuredText() }}</strong></span
             >
           } @else if (measuredLength() !== null) {
             <span
-              >Ölçülen mesafe:
+              >{{ t('measuredDistance') }}
               <strong>{{ measuredLength()! | localNumber: unitName() }}</strong></span
             >
           } @else if (tool() === 'measure') {
-            <span class="muted">Başlangıç ve bitiş noktasına tıklayın</span>
+            <span class="muted">{{ t('measureHint') }}</span>
           } @else if (tool() === 'area') {
             @if (areaMeasure(); as a) {
               <span>
-                Alan: <strong>{{ measuredArea(a) }}</strong> · Çevre:
+                {{ t('areaLabel') }} <strong>{{ measuredArea(a) }}</strong> ·
+                {{ t('perimeterLabel') }}
                 <strong>{{ measuredPerimeter(a) }}</strong>
                 @if (!areaClosed()) {
-                  <span class="muted">
-                    · ilk noktaya tıklayın ya da çift tıklayın (Geri: son noktayı sil)</span
-                  >
+                  <span class="muted"> {{ t('areaCloseHint') }}</span>
                 }
               </span>
             } @else {
-              <span class="muted">Alanın köşelerine sırayla tıklayın</span>
+              <span class="muted">{{ t('areaHint') }}</span>
             }
           } @else if (tool() === 'info') {
-            <span class="muted">Bilgisini görmek istediğiniz nesneye tıklayın</span>
+            <span class="muted">{{ t('infoHint') }}</span>
           } @else if (tool() === 'markup') {
             <span class="muted">{{ markupHint() }}</span>
           }
           @if (!inLayout() && diff(); as f) {
             <span>
-              {{ diffTitle(f) }}:
-              <span class="legend" [style.background]="diffColor.added"></span>eklenen
-              <span class="legend" [style.background]="diffSwatch('deleted')"></span>silinen
-              <span class="legend" [style.background]="diffColor.changed"></span>değişen
+              {{ diffTitle(f) }}: <span class="legend" [style.background]="diffColor.added"></span
+              >{{ t('legendAdded') }}
+              <span class="legend" [style.background]="diffSwatch('deleted')"></span
+              >{{ t('legendDeleted') }}
+              <span class="legend" [style.background]="diffColor.changed"></span
+              >{{ t('legendChanged') }}
             </span>
           }
           @if (viewInfo(); as g) {
-            <span
-              class="muted"
-              title="Büyük çizim: yalnızca ekrandaki alan, ekran ölçeğinde görülebilen ayrıntıyla yüklenir"
-            >
-              {{ formatNumber(g.shown) }} / {{ formatNumber(dxf()!.totalEntities) }} varlık
+            <span class="muted" [title]="t('largeHint')">
+              {{
+                t('entitiesShown', {
+                  shown: formatNumber(g.shown),
+                  total: formatNumber(dxf()!.totalEntities),
+                })
+              }}
               @if (g.simplified) {
-                · yakınlaştıkça ayrıntı yüklenir
+                {{ t('detailOnZoom') }}
               }
             </span>
           }
           @if (dxf()!.unsupportedEntityCount > 0) {
-            <span
-              class="muted"
-              title="Desteklenen türler: çizgi, çoklu çizgi, yay, çember, elips, eğri (SPLINE), yazı, öncü (LEADER, MULTILEADER), örtü (WIPEOUT), bölge ve katı kenarları (REGION, 3DSOLID), nokta, SOLID, tarama ve bloklar"
-            >
-              {{ formatNumber(dxf()!.unsupportedEntityCount) }} varlık gösterilemiyor
-              (desteklenmeyen tür)
+            <span class="muted" [title]="t('unsupportedHint')">
+              {{ t('unsupported', { n: formatNumber(dxf()!.unsupportedEntityCount) }) }}
             </span>
           }
         </div>

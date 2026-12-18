@@ -22,7 +22,7 @@ public sealed class DxfPreparationWorker(DxfCache cache, IFileStore store, ILogg
         new UnboundedChannelOptions { SingleReader = true }
     );
     private readonly ConcurrentDictionary<int, byte> _pending = new();
-    private readonly ConcurrentDictionary<int, string> _errors = new();
+    private readonly ConcurrentDictionary<int, Exception> _errors = new();
 
     /// <summary>Dosyanın DXF çizimini (DXF dosyası ya da PDF/A'dan çıkarılan gömülü DXF) kuyruğa ekler.</summary>
     public void Add(ProjectFile d)
@@ -62,7 +62,9 @@ public sealed class DxfPreparationWorker(DxfCache cache, IFileStore store, ILogg
             return new(DxfReadiness.Queued);
         }
 
-        return _errors.TryGetValue(fileId, out var error) ? new(DxfReadiness.Error, error) : new(DxfReadiness.None);
+        return _errors.TryGetValue(fileId, out var error)
+            ? new(DxfReadiness.Error, error.Message)
+            : new(DxfReadiness.None);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -80,8 +82,8 @@ public sealed class DxfPreparationWorker(DxfCache cache, IFileStore store, ILogg
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                // Bozuk dosya beklenen bir durumdur; ayrıntı kullanıcıya dosya listesinde gösterilir.
-                _errors[id] = e.Message;
+                // Bozuk dosya beklenen bir durumdur; ayrıntı kullanıcıya dosya listesinde, isteğin dilinde gösterilir.
+                _errors[id] = e;
                 log.LogWarning("DXF {FileId} hazırlanamadı: {Error}", id, e.Message);
             }
             finally

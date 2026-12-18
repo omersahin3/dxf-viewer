@@ -1,8 +1,8 @@
 <div class="card-header">
-  <h3>Katmanlar</h3>
+  <h3>{{ t('layers') }}</h3>
   <div class="row">
-    <button class="btn small ghost" (click)="allToggled.emit(true)">Tümü</button>
-    <button class="btn small ghost" (click)="allToggled.emit(false)">Hiçbiri</button>
+    <button class="btn small ghost" (click)="allToggled.emit(true)">{{ t('all') }}</button>
+    <button class="btn small ghost" (click)="allToggled.emit(false)">{{ t('none') }}</button>
   </div>
 </div>
 <ul class="list">

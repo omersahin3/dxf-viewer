@@ -208,7 +208,8 @@ public static partial class DxfParser
             if (++_added > MaxEntities)
             {
                 throw new DxfException(
-                    $"Çizim çok büyük: bloklar açıldığında {MaxEntities:N0} varlık sınırı aşılıyor."
+                    $"Çizim çok büyük: bloklar açıldığında {MaxEntities:N0} varlık sınırı aşılıyor.",
+                    $"The drawing is too large: with blocks expanded it exceeds the limit of {MaxEntities:N0} entities."
                 );
             }
 
@@ -241,7 +242,8 @@ public static partial class DxfParser
             if (depth >= MaxBlockDepth || !_expanding.Add(block))
             {
                 throw new DxfException(
-                    $"'{r.Name}' bloğu kendini içeriyor ya da {MaxBlockDepth} düzeyden derin iç içe."
+                    $"'{r.Name}' bloğu kendini içeriyor ya da {MaxBlockDepth} düzeyden derin iç içe.",
+                    $"The block '{r.Name}' contains itself or is nested deeper than {MaxBlockDepth} levels."
                 );
             }
 
@@ -274,7 +276,10 @@ public static partial class DxfParser
                     Target.BlockReferenceCount++;
                     if (++_references > MaxEntities)
                     {
-                        throw new DxfException($"Çizim çok büyük: {MaxEntities:N0}'den fazla blok referansı açılıyor.");
+                        throw new DxfException(
+                            $"Çizim çok büyük: {MaxEntities:N0}'den fazla blok referansı açılıyor.",
+                            $"The drawing is too large: more than {MaxEntities:N0} block references are expanded."
+                        );
                     }
 
                     var t = outer.Compose(r.Cell(column, row, block.BasePoint));

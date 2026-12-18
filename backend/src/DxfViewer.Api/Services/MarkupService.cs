@@ -14,7 +14,7 @@ public sealed class MarkupService(DxfViewerDbContext db, LocalUser user, TimePro
     {
         if (!await db.Projects.AnyAsync(p => p.Id == projectId))
         {
-            throw new NotFoundException("Proje bulunamadı.");
+            throw new NotFoundException(UiText.Of("Proje bulunamadı.", "Project not found."));
         }
 
         var q = db.Markups.AsNoTracking().Where(i => i.ProjectId == projectId);
@@ -29,24 +29,26 @@ public sealed class MarkupService(DxfViewerDbContext db, LocalUser user, TimePro
     public async Task<Markup> AddAsync(int fileId, MarkupInput i)
     {
         var d = await db.Files.AsNoTracking().FirstOrDefaultAsync(x => x.Id == fileId)
-            ?? throw new NotFoundException("Dosya bulunamadı.");
+            ?? throw new NotFoundException(UiText.Of("Dosya bulunamadı.", "File not found."));
         if (!double.IsFinite(i.X) || !double.IsFinite(i.Y))
         {
-            throw new BusinessRuleException("Geçersiz konum.");
+            throw new BusinessRuleException(UiText.Of("Geçersiz konum.", "Invalid position."));
         }
 
         var isPdf = Path.GetExtension(d.FileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase);
         var space = i.Space?.Trim().ToLowerInvariant() ?? (isPdf ? "pdf" : "dxf");
         if (space is not ("dxf" or "pdf") || space == "pdf" && !isPdf || space == "dxf" && d.DxfKey is null)
         {
-            throw new BusinessRuleException("Geçersiz işaretleme görünümü.");
+            throw new BusinessRuleException(UiText.Of("Geçersiz işaretleme görünümü.", "Invalid markup view."));
         }
 
         var kind = string.IsNullOrWhiteSpace(i.Kind) ? MarkupShape.Pin : i.Kind.Trim().ToLowerInvariant();
         // PDF paftasında yalnızca not bırakılır; çizim araçları DXF görünümündedir.
         if (space == "pdf" && kind != MarkupShape.Pin)
         {
-            throw new BusinessRuleException("PDF görünümünde yalnızca not eklenebilir.");
+            throw new BusinessRuleException(
+                UiText.Of("PDF görünümünde yalnızca not eklenebilir.", "Only notes can be added in the PDF view.")
+            );
         }
 
         if (MarkupShape.Validate(kind, i.Shape, i.Color, i.Text, out var shape) is { } error)
@@ -96,13 +98,20 @@ public sealed class MarkupService(DxfViewerDbContext db, LocalUser user, TimePro
         var marker = await FindAsync(id);
         if (marker.IsResolved)
         {
-            throw new BusinessRuleException("Kapatılmış nota açıklama yazılamaz.");
+            throw new BusinessRuleException(
+                UiText.Of("Kapatılmış nota açıklama yazılamaz.", "A resolved note cannot be answered.")
+            );
         }
 
         text = text?.Trim() ?? "";
         if (text.Length > MarkupShape.MaxNoteLength)
         {
-            throw new BusinessRuleException($"Açıklama en çok {MarkupShape.MaxNoteLength} karakter olabilir.");
+            throw new BusinessRuleException(
+                UiText.Of(
+                    $"Açıklama en çok {MarkupShape.MaxNoteLength} karakter olabilir.",
+                    $"The response can be at most {MarkupShape.MaxNoteLength} characters."
+                )
+            );
         }
 
         marker.Response = text.Length == 0 ? null : text;
@@ -119,7 +128,10 @@ public sealed class MarkupService(DxfViewerDbContext db, LocalUser user, TimePro
         if (marker.Response is not null || marker.IsResolved)
         {
             throw new BusinessRuleException(
-                "Açıklama yazılmış ya da kapatılmış işaretleme silinemez; notu kapatabilirsiniz."
+                UiText.Of(
+                    "Açıklama yazılmış ya da kapatılmış işaretleme silinemez; notu kapatabilirsiniz.",
+                    "A markup that has a response or is resolved cannot be deleted; you can resolve the note instead."
+                )
             );
         }
 
@@ -128,5 +140,6 @@ public sealed class MarkupService(DxfViewerDbContext db, LocalUser user, TimePro
     }
 
     private async Task<Markup> FindAsync(int id) =>
-        await db.Markups.FirstOrDefaultAsync(x => x.Id == id) ?? throw new NotFoundException("İşaretleme bulunamadı.");
+        await db.Markups.FirstOrDefaultAsync(x => x.Id == id)
+        ?? throw new NotFoundException(UiText.Of("İşaretleme bulunamadı.", "Markup not found."));
 }

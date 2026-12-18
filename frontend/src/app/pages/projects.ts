@@ -4,8 +4,42 @@ import { Router, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { LocalDatePipe } from '../core/format';
 import { errorMessage } from '../core/http';
+import { defineTexts, t } from '../core/i18n';
 import { MessageService } from '../core/messages';
 import { Project } from '../core/models';
+
+const tp = defineTexts({
+  intro: {
+    tr: 'Bir proje açıp DXF ya da PDF paftalarını sürükleyin; sürümleri karşılaştırın, disiplinleri üst üste açın, not bırakın.',
+    en: 'Open a project and drag DXF or PDF sheets into it; compare versions, overlay disciplines and leave notes.',
+  },
+  newProject: { tr: 'Yeni proje adı', en: 'New project name' },
+  create: { tr: '＋ Proje oluştur', en: '＋ Create project' },
+  toolTitle: { tr: 'DXF → PDF/A-3 paketleyici', en: 'DXF → PDF/A-3 packager' },
+  toolText: {
+    tr: "DXF çizimlerini arşive uygun PDF/A-3 paftalarına dönüştürür. DXF belgenin içine kayıpsız gömülür; üretilen PDF'i bir projeye yükleyince görüntüleyici çizimi ondan açar.",
+    en: 'Turns DXF drawings into archival PDF/A-3 sheets. The DXF is embedded in the document losslessly; when you upload the PDF to a project, the viewer opens the drawing from it.',
+  },
+  toolLossless: { tr: 'Kayıpsız DXF gömme', en: 'Lossless DXF embedding' },
+  toolSheets: { tr: 'Pafta pafta, katmanlarıyla', en: 'Sheet by sheet, with layers' },
+  toolVerify: { tr: 'SHA-256 ile doğrulama', en: 'SHA-256 verification' },
+  toolLocal: { tr: 'Dosyalar bilgisayardan çıkmaz', en: 'Files never leave your computer' },
+  toolOpen: { tr: 'Paketleyiciyi aç', en: 'Open the packager' },
+  colProject: { tr: 'Proje', en: 'Project' },
+  colSheets: { tr: 'Pafta', en: 'Sheets' },
+  colUpdated: { tr: 'Son değişiklik', en: 'Last change' },
+  colCreated: { tr: 'Oluşturma', en: 'Created' },
+  deleteProject: { tr: 'Projeyi sil', en: 'Delete project' },
+  empty: {
+    tr: 'Henüz proje yok. Yukarıdan bir proje oluşturun.',
+    en: 'No projects yet. Create one above.',
+  },
+  confirmDelete: {
+    tr: '"{name}" projesi bütün dosyaları, sürümleri ve notlarıyla silinsin mi? Bu işlem geri alınamaz.',
+    en: 'Delete the project "{name}" with all its files, versions and notes? This cannot be undone.',
+  },
+  deleted: { tr: '{name} silindi.', en: '{name} was deleted.' },
+});
 
 /** Projeler: listeleme, yeni proje, yeniden adlandırma ve silme. */
 @Component({
@@ -15,24 +49,21 @@ import { Project } from '../core/models';
   template: `
     <div class="page-header">
       <div>
-        <h1>Projeler</h1>
-        <p>
-          Bir proje açıp DXF ya da PDF paftalarını sürükleyin; sürümleri karşılaştırın, disiplinleri
-          üst üste açın, not bırakın.
-        </p>
+        <h1>{{ t('titleProjects') }}</h1>
+        <p>{{ tp('intro') }}</p>
       </div>
       <form class="row" (ngSubmit)="create()">
         <input
           type="text"
           [(ngModel)]="newName"
           name="name"
-          placeholder="Yeni proje adı"
-          aria-label="Yeni proje adı"
+          [placeholder]="tp('newProject')"
+          [attr.aria-label]="tp('newProject')"
           maxlength="200"
           style="width: 260px"
         />
         <button class="btn primary" type="submit" [disabled]="busy() || !newName.trim()">
-          ＋ Proje oluştur
+          {{ tp('create') }}
         </button>
       </form>
     </div>
@@ -56,37 +87,34 @@ import { Project } from '../core/models';
         </svg>
       </div>
       <div class="tool-text">
-        <h2 id="tool-title">DXF → PDF/A-3 paketleyici</h2>
-        <p>
-          DXF çizimlerini arşive uygun PDF/A-3 paftalarına dönüştürür. DXF belgenin içine kayıpsız
-          gömülür; üretilen PDF'i bir projeye yükleyince görüntüleyici çizimi ondan açar.
-        </p>
+        <h2 id="tool-title">{{ tp('toolTitle') }}</h2>
+        <p>{{ tp('toolText') }}</p>
         <ul class="tool-features">
-          <li>Kayıpsız DXF gömme</li>
-          <li>Pafta pafta, katmanlarıyla</li>
-          <li>SHA-256 ile doğrulama</li>
-          <li>Dosyalar bilgisayardan çıkmaz</li>
+          <li>{{ tp('toolLossless') }}</li>
+          <li>{{ tp('toolSheets') }}</li>
+          <li>{{ tp('toolVerify') }}</li>
+          <li>{{ tp('toolLocal') }}</li>
         </ul>
       </div>
       <a class="btn primary" href="/tools/dxf-pdfa.html" target="_blank" rel="noopener">
-        Paketleyiciyi aç <span aria-hidden="true">↗</span>
+        {{ tp('toolOpen') }} <span aria-hidden="true">↗</span>
       </a>
     </section>
 
     @if (error()) {
       <div class="box error">{{ error() }}</div>
     } @else if (!projects()) {
-      <div class="loading">Yükleniyor</div>
+      <div class="loading">{{ t('loading') }}</div>
     } @else {
       <div class="card">
         <div class="card-body compact scroll-x">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Proje</th>
-                <th class="numeric">Pafta</th>
-                <th>Son değişiklik</th>
-                <th>Oluşturma</th>
+                <th>{{ tp('colProject') }}</th>
+                <th class="numeric">{{ tp('colSheets') }}</th>
+                <th>{{ tp('colUpdated') }}</th>
+                <th>{{ tp('colCreated') }}</th>
                 <th></th>
               </tr>
             </thead>
@@ -102,7 +130,7 @@ import { Project } from '../core/models';
                           type="text"
                           [(ngModel)]="editName"
                           name="edit"
-                          aria-label="Proje adı"
+                          [attr.aria-label]="t('projectName')"
                           maxlength="200"
                           style="width: 320px"
                         />
@@ -111,10 +139,10 @@ import { Project } from '../core/models';
                           type="submit"
                           [disabled]="!editName.trim()"
                         >
-                          Kaydet
+                          {{ t('save') }}
                         </button>
                         <button class="btn small" type="button" (click)="editing.set(null)">
-                          Vazgeç
+                          {{ t('cancel') }}
                         </button>
                       </form>
                     } @else {
@@ -133,14 +161,14 @@ import { Project } from '../core/models';
                     <button
                       class="btn small ghost"
                       (click)="startRename(p); $event.stopPropagation()"
-                      title="Yeniden adlandır"
+                      [title]="t('rename')"
                     >
                       ✎
                     </button>
                     <button
                       class="btn small ghost danger"
                       (click)="remove(p); $event.stopPropagation()"
-                      title="Projeyi sil"
+                      [title]="tp('deleteProject')"
                     >
                       ✕
                     </button>
@@ -149,7 +177,7 @@ import { Project } from '../core/models';
               } @empty {
                 <tr>
                   <td colspan="5">
-                    <div class="empty">Henüz proje yok. Yukarıdan bir proje oluşturun.</div>
+                    <div class="empty">{{ tp('empty') }}</div>
                   </td>
                 </tr>
               }
@@ -165,6 +193,8 @@ export class Projects implements OnInit {
   private readonly router = inject(Router);
   private readonly message = inject(MessageService);
 
+  protected readonly t = t;
+  protected readonly tp = tp;
   protected readonly projects = signal<Project[] | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -218,15 +248,10 @@ export class Projects implements OnInit {
   }
 
   protected async remove(p: Project) {
-    if (
-      !confirm(
-        `"${p.name}" projesi bütün dosyaları, sürümleri ve notlarıyla silinsin mi? Bu işlem geri alınamaz.`,
-      )
-    )
-      return;
+    if (!confirm(tp('confirmDelete', { name: p.name }))) return;
     try {
       await this.api.deleteProject(p.id);
-      this.message.success(`${p.name} silindi.`);
+      this.message.success(tp('deleted', { name: p.name }));
       await this.load();
     } catch (e) {
       this.message.error(errorMessage(e));

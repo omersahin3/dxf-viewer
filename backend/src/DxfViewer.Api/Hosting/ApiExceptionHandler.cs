@@ -16,10 +16,13 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> log) : IExc
         {
             BusinessRuleException => (StatusCodes.Status400BadRequest, exception.Message),
             NotFoundException => (StatusCodes.Status404NotFound, exception.Message),
-            BadHttpRequestException b => (b.StatusCode, "İstek geçersiz: " + b.Message),
+            BadHttpRequestException b => (b.StatusCode, UiText.Of("İstek geçersiz: ", "Invalid request: ") + b.Message),
             _ => (
                 StatusCodes.Status500InternalServerError,
-                "Beklenmeyen bir hata oluştu. Hata kaydı: " + httpContext.TraceIdentifier
+                UiText.Of(
+                    "Beklenmeyen bir hata oluştu. Hata kaydı: ",
+                    "An unexpected error occurred. Error reference: "
+                ) + httpContext.TraceIdentifier
             ),
         };
         if (status >= 500)

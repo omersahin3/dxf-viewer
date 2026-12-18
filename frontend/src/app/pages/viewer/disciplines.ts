@@ -36,8 +36,8 @@ export interface Overlay {
   visible: boolean;
   loading: boolean;
   error?: string;
-  /** Açık projeyle koordinat ya da birim uyuşmazlığı. */
-  warning?: string;
+  /** Açık projeyle koordinat ya da birim uyuşmazlığı (seçili dilde). */
+  warning?: () => string;
 }
 
 /** Disiplinin okunur adı (belge türü koduna göre; tanınmayan kod olduğu gibi). */

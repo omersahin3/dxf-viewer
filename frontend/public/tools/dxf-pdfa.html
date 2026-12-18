@@ -46,6 +46,10 @@ nav.tabs button{border:0;background:none;color:#d3e6df;padding:7px 18px;border-r
 nav.tabs button:hover{color:#fff;background:rgba(255,255,255,.08)}
 nav.tabs button.active{background:#fff;color:var(--brand);box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .privacy{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:#cfe3dc}
+nav.langs{display:flex;gap:2px;padding:3px;background:rgba(255,255,255,.1);border-radius:10px}
+nav.langs button{border:0;background:none;color:#d3e6df;padding:5px 10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer}
+nav.langs button:hover{color:#fff;background:rgba(255,255,255,.08)}
+nav.langs button[aria-pressed="true"]{background:#fff;color:var(--brand)}
 
 main{max-width:1680px;margin:0 auto;padding:24px max(24px,env(safe-area-inset-left,0px)) 36px}
 .pack{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
@@ -270,6 +274,7 @@ table.pages td:nth-child(3),table.pages td:nth-child(4){white-space:nowrap;font-
 nav.tabs{order:3;width:100%}
 nav.tabs button{flex:1}
 .privacy{display:none}
+nav.langs{margin-left:auto}
 main{padding:16px 16px 28px}
 .how{padding:0 16px 32px}
 .drop{min-height:0;padding:24px 16px}
@@ -296,6 +301,7 @@ main{padding:16px 16px 28px}
     <button type="button" data-tab="check">Kontrol et</button>
   </nav>
   <div class="privacy"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>Dosyalar bu bilgisayardan çıkmaz; bütün işlem bu sayfada yapılır.</div>
+  <nav class="langs" aria-label="Dil"><button type="button" data-lang="tr" title="Türkçe">TR</button><button type="button" data-lang="en" title="English">EN</button></nav>
 </header>
 <main>
   <section id="tab-pack" class="pack">
@@ -440,6 +446,15 @@ main{padding:16px 16px 28px}
 
 <script id="core">
 'use strict';
+// Sayfanın dili: DXF Görüntüleyici'de seçilen dil (aynı kaynak, localStorage), seçilmemişse tarayıcının dili.
+const PAGE_LANG = (() => {
+  try { const v = localStorage.getItem('dxf-viewer.lang'); if (v === 'tr' || v === 'en') return v; } catch { /* depo kapalı */ }
+  return (navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en';
+})();
+const PAGE_LOCALE = PAGE_LANG === 'tr' ? 'tr-TR' : 'en-GB';
+// Seçili dildeki metin; ondalık ayırıcı Türkçede virgül.
+const lt = (tr, en) => (PAGE_LANG === 'tr' ? tr : en);
+const decimalText = v => (PAGE_LANG === 'tr' ? String(v).replace('.', ',') : String(v));
 const Core = (() => {
 
 // ================= Genel yardımcılar =================
@@ -569,7 +584,7 @@ async function firstDiff(a, b) {
 // ================= DXF okuma =================
 const BIN_SENTINEL = 'AutoCAD Binary DXF\r\n\x1a\x00';
 const VERSIONS = { AC1006: 'R10', AC1009: 'R11/R12', AC1012: 'R13', AC1014: 'R14', AC1015: 'AutoCAD 2000', AC1018: 'AutoCAD 2004', AC1021: 'AutoCAD 2007', AC1024: 'AutoCAD 2010', AC1027: 'AutoCAD 2013', AC1032: 'AutoCAD 2018' };
-const UNITS = { 1: ['inç', 25.4], 2: ['feet', 304.8], 4: ['mm', 1], 5: ['cm', 10], 6: ['metre', 1000], 7: ['km', 1e6], 10: ['yard', 914.4], 14: ['dm', 100] };
+const UNITS = { 1: [lt('inç', 'inch'), 25.4], 2: ['feet', 304.8], 4: ['mm', 1], 5: ['cm', 10], 6: [lt('metre', 'meter'), 1000], 7: ['km', 1e6], 10: ['yard', 914.4], 14: ['dm', 100] };
 
 async function sniffDxf(blob) {
   const head = await readBytes(blob, 0, Math.min(blob.size, 256 * 1024));
@@ -585,7 +600,7 @@ async function sniffDxf(blob) {
   }
   return null;
 }
-function versionLabel(v) { return v ? (VERSIONS[v] ? `${v} (${VERSIONS[v]})` : v) : 'bilinmiyor'; }
+function versionLabel(v) { return v ? (VERSIONS[v] ? `${v} (${VERSIONS[v]})` : v) : lt('bilinmiyor', 'unknown'); }
 function pickDecoder(version, codepage) {
   const v = parseInt(String(version || '').slice(2), 10) || 0;
   if (v >= 1021) return new TextDecoder('utf-8');
@@ -606,7 +621,7 @@ function asciiTags(text) {
       let v = text.substring(p, e2); p = e2 + 1;
       if (v.charCodeAt(v.length - 1) === 13) v = v.slice(0, -1);
       const c = parseInt(cs, 10);
-      if (Number.isNaN(c)) throw new Error(`DXF okunamadı: geçersiz grup kodu “${cs.trim().slice(0, 20)}”`);
+      if (Number.isNaN(c)) throw new Error(lt(`DXF okunamadı: geçersiz grup kodu “${cs.trim().slice(0, 20)}”`, `Could not read the DXF: invalid group code “${cs.trim().slice(0, 20)}”`));
       it.code = c; it.val = v; return true;
     }
     return false;
@@ -645,9 +660,9 @@ function binaryTags(bytes, decoder) {
       case 'b': v = bytes[p]; p += 1; break;
       // İkili veri yalnız istendiğinde (ACDSDATA'daki REGION verisi) kopyalanır; diğerleri atlanır
       case 'bin': { const L = bytes[p]; v = it.keepBin ? bytes.slice(p + 1, p + 1 + L) : ''; p += 1 + L; break; }
-      default: throw new Error(`Binary DXF okunamadı (bilinmeyen grup kodu ${c}, konum ${p})`);
+      default: throw new Error(lt(`Binary DXF okunamadı (bilinmeyen grup kodu ${c}, konum ${p})`, `Could not read the binary DXF (unknown group code ${c}, position ${p})`));
     }
-    if (p > n) throw new Error('Binary DXF beklenmedik şekilde bitti');
+    if (p > n) throw new Error(lt('Binary DXF beklenmedik şekilde bitti', 'The binary DXF ended unexpectedly'));
     it.code = c; it.val = v; return true;
   } };
   return it;
@@ -1294,7 +1309,7 @@ function buildDrawing(model) {
     if (parts && parts.length) { const recs = sabRecords(binJoin(parts)); g = recs ? acisGeom(recs) : null; }
     geoCache.set(h, g); return g;
   };
-  const fin = v => { if (!Number.isFinite(v)) throw new Error('geçersiz koordinat'); return v; };
+  const fin = v => { if (!Number.isFinite(v)) throw new Error(lt('geçersiz koordinat', 'invalid coordinate')); return v; };
   const bx = (X, Y) => { if (X < B.minX) B.minX = X; if (X > B.maxX) B.maxX = X; if (Y < B.minY) B.minY = Y; if (Y > B.maxY) B.maxY = Y; };
   const pt = (a, op, m, x, y) => { const X = fin(m[0] * x + m[2] * y + m[4]), Y = fin(m[1] * x + m[3] * y + m[5]); a.push(op, X, Y); bx(X, Y); };
   const moveTo = (a, m, x, y) => pt(a, 0, m, x, y);
@@ -1451,7 +1466,7 @@ function buildDrawing(model) {
       }
       case 'POLYLINE': {
         const f = num(e, 70, 0), vsAll = e.verts || [];
-        if (f & 16) { stats.unsupported['POLYLINE (3B ağ)'] = (stats.unsupported['POLYLINE (3B ağ)'] || 0) + 1; break; }
+        if (f & 16) { const k = lt('POLYLINE (3B ağ)', 'POLYLINE (3D mesh)'); stats.unsupported[k] = (stats.unsupported[k] || 0) + 1; break; }
         if (f & 64) {
           const loc = vsAll.filter(v => (num(v, 70, 0) & 192) === 192), a = G(col).s;
           for (const fc of vsAll.filter(v => (num(v, 70, 0) & 192) === 128)) {
@@ -1585,8 +1600,8 @@ function buildDrawing(model) {
       }
       case 'REGION': {
         const geo = regionGeom(e), bump = k => { stats.unsupported[k] = (stats.unsupported[k] || 0) + 1; };
-        if (!geo) { bump(has(e, 1) ? 'REGION (R2010 ve öncesi ACIS biçimi)' : 'REGION (ACIS verisi yok)'); break; }
-        if (geo.approx) bump('REGION (eğri kenar kirişle çizildi)');
+        if (!geo) { bump(has(e, 1) ? lt('REGION (R2010 ve öncesi ACIS biçimi)', 'REGION (R2010 or earlier ACIS format)') : lt('REGION (ACIS verisi yok)', 'REGION (no ACIS data)')); break; }
+        if (geo.approx) bump(lt('REGION (eğri kenar kirişle çizildi)', 'REGION (curved edges drawn as chords)'));
         const a = G(col).s;
         for (const q of geo) { if (q.k === 0) { moveTo(a, m, q.a[0], q.a[1]); lineTo(a, m, q.b[0], q.b[1]); } else arcU(a, mul(m, q.M), q.a0, q.sw, 1); }
         break;
@@ -1877,7 +1892,7 @@ const p2 = n => String(n).padStart(2, '0');
 function pdfDate(d) { const [s, hh, mm] = tzParts(d); return `D:${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}${s}${hh}'${mm}'`; }
 function xmpDate(d) { const [s, hh, mm] = tzParts(d); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${s}${hh}:${mm}`; }
 const xmlEsc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-function fmtSize(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1).replace('.', ',') + ' KB' : (n / 1048576).toFixed(2).replace('.', ',') + ' MB'; }
+function fmtSize(n) { return n < 1024 ? n + ' B' : n < 1048576 ? decimalText((n / 1024).toFixed(1)) + ' KB' : decimalText((n / 1048576).toFixed(2)) + ' MB'; }
 
 function makeIcc() {
   const be32 = (a, v) => a.push((v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255);
@@ -2098,7 +2113,7 @@ function splitSheets(d, ub) {
       for (let k = 0; k < c.p.length; k++) if (!c.p[k]) { sel.p.push(k); add(g.p[2 * k], g.p[2 * k + 1], g.p[2 * k], g.p[2 * k + 1]); }
       return sel;
     });
-    if (ob.minX <= ob.maxX) views.push({ b: grow(ob, Math.max(ob.maxX - ob.minX, ob.maxY - ob.minY, 1e-9) * 0.01), pick, label: 'Pafta dışı' });
+    if (ob.minX <= ob.maxX) views.push({ b: grow(ob, Math.max(ob.maxX - ob.minX, ob.maxY - ob.minY, 1e-9) * 0.01), pick, label: lt('Pafta dışı', 'Outside sheets') });
   }
   return { views, count: frames.length, outside: views.length > frames.length };
 }
@@ -2124,7 +2139,7 @@ function realScalePlan(d, frames, units, orient) {
     return best;
   });
   const freq = new Map(); for (const n of N) if (n) freq.set(n, (freq.get(n) || 0) + 1);
-  if (!freq.size) return { pages: [], reason: 'paftalarda ölçek yazısı bulunamadı' };
+  if (!freq.size) return { pages: [], reason: lt('paftalarda ölçek yazısı bulunamadı', 'no scale text was found on the sheets') };
   const common = [...freq].sort((a, b) => b[1] - a[1])[0][0];
   const decl = UNITS[units] ? UNITS[units][1] : null;
   let mpu = 0, hits = 0;
@@ -2132,7 +2147,7 @@ function realScalePlan(d, frames, units, orient) {
     let k = 0; frames.forEach((r, i) => { const L = Math.max(r.w, r.h) * c / (N[i] || common); if (L >= 180 && L <= 3000) k++; });
     if (k > hits) { hits = k; mpu = c; }
   }
-  if (!mpu) return { pages: [], reason: 'ölçek ve birimle paftalar kâğıt boyuna uymuyor' };
+  if (!mpu) return { pages: [], reason: lt('ölçek ve birimle paftalar kâğıt boyuna uymuyor', 'with this scale and unit the sheets do not match a paper size') };
   const uName = (Object.values(UNITS).find(u => u[1] === mpu) || [mpu + ' mm'])[0];
   const PT = 72 / 25.4, sizes = ['A4', 'A3', 'A2', 'A1', 'A0'];
   const pages = frames.map((r, i) => {
@@ -2144,9 +2159,9 @@ function realScalePlan(d, frames, units, orient) {
       if (fw + PAGE_OVER_W <= W && fh + PAGE_OVER_H <= H) return { ...info, W, H, paper: name };
     }
     const W = fw + PAGE_OVER_W, H = fh + PAGE_OVER_H;
-    return W > 14400 || H > 14400 ? null : { ...info, W, H, paper: `özel ${Math.round(W / PT)}×${Math.round(H / PT)} mm` };
+    return W > 14400 || H > 14400 ? null : { ...info, W, H, paper: lt(`özel ${Math.round(W / PT)}×${Math.round(H / PT)} mm`, `custom ${Math.round(W / PT)}×${Math.round(H / PT)} mm`) };
   });
-  return { pages, mpu, unit: uName, unitNote: decl === mpu ? '' : `DXF'te ${UNITS[units] ? UNITS[units][0] : 'birim yok'}; paftalardan çıkarıldı` };
+  return { pages, mpu, unit: uName, unitNote: decl === mpu ? '' : lt(`DXF'te ${UNITS[units] ? UNITS[units][0] : 'birim yok'}; paftalardan çıkarıldı`, `${UNITS[units] ? UNITS[units][0] : 'no unit'} in the DXF; derived from the sheets`) };
 }
 
 function pageGeometry(W, H, b, sFix) {
@@ -2277,15 +2292,15 @@ async function buildPdfA(o) {
   const sizeFor = bx => { const land = o.opts.orient === 'land' || (o.opts.orient !== 'port' && (!bx || (bx.maxX - bx.minX) >= (bx.maxY - bx.minY))); return land ? [paper[1], paper[0]] : [paper[0], paper[1]]; };
   const unit = UNITS[o.units];
   const lines = (scale, label, rp) => {
-    const parts = [`Boyut: ${fmtSize(o.size)}`, `Tür: ${o.kind === 'binary' ? 'Binary' : 'ASCII'} DXF`, `Sürüm: ${versionLabel(o.version)}`];
-    if (plan && plan.unit) parts.push(`Birim: ${plan.unit}${plan.unitNote ? ` (${plan.unitNote})` : ''}`); else if (unit) parts.push(`Birim: ${unit[0]}`);
+    const parts = [`${lt('Boyut', 'Size')}: ${fmtSize(o.size)}`, `${lt('Tür', 'Type')}: ${o.kind === 'binary' ? 'Binary' : 'ASCII'} DXF`, `${lt('Sürüm', 'Version')}: ${versionLabel(o.version)}`];
+    if (plan && plan.unit) parts.push(`${lt('Birim', 'Unit')}: ${plan.unit}${plan.unitNote ? ` (${plan.unitNote})` : ''}`); else if (unit) parts.push(`${lt('Birim', 'Unit')}: ${unit[0]}`);
     const mpu = plan && plan.mpu ? plan.mpu : unit && [4, 5, 6, 7, 14].includes(o.units) ? unit[1] : 0;
-    if (rp) parts.push(`Ölçek: 1:${String(rp.N).replace('.', ',')}  ·  Kâğıt: ${rp.paper} (gerçek ölçek)`);
+    if (rp) parts.push(lt(`Ölçek: 1:${decimalText(rp.N)}  ·  Kâğıt: ${rp.paper} (gerçek ölçek)`, `Scale: 1:${decimalText(rp.N)}  ·  Paper: ${rp.paper} (true scale)`));
     // Ölçek yalnız metrik birimde: inç/feet çoğu zaman şablon varsayılanıdır (ör. coğrafi derece koordinatlı dosyalar)
-    else if (scale && mpu) { const ratio = mpu / (scale * 25.4 / 72); parts.push(`Ölçek ≈ 1:${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(2).replace('.', ',')}`); }
-    if (o.entityTotal != null) parts.push(`Nesne: ${o.entityTotal.toLocaleString('tr-TR')}`);
+    else if (scale && mpu) { const ratio = mpu / (scale * 25.4 / 72); parts.push(`${lt('Ölçek', 'Scale')} ≈ 1:${ratio >= 10 ? Math.round(ratio) : decimalText(ratio.toFixed(2))}`); }
+    if (o.entityTotal != null) parts.push(`${lt('Nesne', 'Objects')}: ${o.entityTotal.toLocaleString(PAGE_LOCALE)}`);
     return [label ? `${o.name}  ·  ${label}` : o.name, parts.join('  ·  '), `SHA-256: ${o.sha256}`,
-      `Kaynak DXF bu PDF/A-3 belgesine ek olarak gömülüdür (ilişki: Source).  Oluşturma: ${now.toLocaleString('tr-TR')}`];
+      lt(`Kaynak DXF bu PDF/A-3 belgesine ek olarak gömülüdür (ilişki: Source).  Oluşturma: ${now.toLocaleString(PAGE_LOCALE)}`, `The source DXF is embedded in this PDF/A-3 document as an attachment (relationship: Source).  Created: ${now.toLocaleString(PAGE_LOCALE)}`)];
   };
   // Sayfalar: pafta pafta (çerçeve bulunursa) ya da tüm çizim tek sayfada
   const ub = d ? unitBoxes(d) : null;
@@ -2299,8 +2314,8 @@ async function buildPdfA(o) {
     const [W, H] = rp ? [rp.W, rp.H] : sizeFor(v.b), geo = pageGeometry(W, H, v.b, rp ? rp.s : 0);
     const tw = W - 2 * geo.m - 16, mw = geo.aw - 40;
     const L0 = lines(geo.s, v.label, rp), L = [fitText(L0[0], 7.5, tw), ...L0.slice(1).map(x => fitText(x, 4.6, tw))];
-    const msgs = geo.s ? [] : [fitText('Çizim bu sayfaya basılmadı', 12, mw), fitText(o.reason || 'Seçenek kapalı.', 7, mw),
-      fitText('Kaynak DXF dosyası bu PDF/A-3 belgesine ek olarak gömülüdür (PDF görüntüleyicinin Ekler panelinden açılabilir).', 7, mw)];
+    const msgs = geo.s ? [] : [fitText(lt('Çizim bu sayfaya basılmadı', 'The drawing was not printed on this page'), 12, mw), fitText(o.reason || lt('Seçenek kapalı.', 'The option is off.'), 7, mw),
+      fitText(lt('Kaynak DXF dosyası bu PDF/A-3 belgesine ek olarak gömülüdür (PDF görüntüleyicinin Ekler panelinden açılabilir).', 'The source DXF file is embedded in this PDF/A-3 document as an attachment (open it from the Attachments panel of your PDF viewer).'), 7, mw)];
     // Sayfanın ölçeği PDF'e de yazılır (PieceInfo): Kontrol et sekmesi okur. Sığdırmada yaklaşık oran, yalnız metrik birimde.
     const mpu = plan && plan.mpu ? plan.mpu : unit && [4, 5, 6, 7, 14].includes(o.units) ? unit[1] : 0;
     const info = rp ? { mode: 'Real', scale: rp.N } : geo.s ? { mode: 'Fit', scale: mpu ? mpu / (geo.s * 25.4 / 72) : 0 } : { mode: 'None', scale: 0 };
@@ -2321,15 +2336,15 @@ async function buildPdfA(o) {
   // Sayfa ve içerik nesneleri: ilki 8/9, sonrakiler katman nesnelerinden sonra
   const extra = t3.next + layers.length, pageNum = i => i ? extra + 2 * (i - 1) : 8, contNum = i => i ? extra + 2 * (i - 1) + 1 : 9;
   // PDF/A-2/3 (ISO 19005-2 §6.9): yapılandırmada /Name zorunlu, /AS yasak, /Order tüm OCG'leri içermeli
-  const ocProps = layers.length ? ` /OCProperties << /OCGs [${ocRefs}] /D << /Name ${hexUtf16('DXF katmanları')} /Order [${ocRefs}] >> >>` : '';
+  const ocProps = layers.length ? ` /OCProperties << /OCGs [${ocRefs}] /D << /Name ${hexUtf16(lt('DXF katmanları', 'DXF layers'))} /Order [${ocRefs}] >> >>` : '';
   // Sayfa etiketleri: Acrobat'ın sayfa kutusunda "Pafta 3" ve "Pafta dışı" görünür
-  const labels = sheets ? ` /PageLabels << /Nums [0 << /S /D /P ${hexUtf16('Pafta ')} >>${sheets.outside ? ` ${pages.length - 1} << /P ${hexUtf16('Pafta dışı')} >>` : ''}] >>` : '';
+  const labels = sheets ? ` /PageLabels << /Nums [0 << /S /D /P ${hexUtf16(lt('Pafta ', 'Sheet '))} >>${sheets.outside ? ` ${pages.length - 1} << /P ${hexUtf16(lt('Pafta dışı', 'Outside sheets'))} >>` : ''}] >>` : '';
   // Açılış paneli: katman yoksa (çizim basılmadıysa) Katmanlar yerine Ekler açılır
   const pageMode = o.opts.panel === 'none' ? 'UseNone' : o.opts.panel === 'oc' && layers.length ? 'UseOC' : 'UseAttachments';
   const ocRes = layers.length ? ` /Properties << ${ocNums.map((x, i) => `/L${i} ${x} 0 R`).join(' ')} >>` : '';
   const iccZ = await deflateBytes(makeIcc());
   const title = o.name;
-  const desc = `Kaynak DXF dosyası | SHA-256: ${o.sha256} | Boyut: ${o.size} bayt`;
+  const desc = lt(`Kaynak DXF dosyası | SHA-256: ${o.sha256} | Boyut: ${o.size} bayt`, `Source DXF file | SHA-256: ${o.sha256} | Size: ${o.size} bytes`);
   const xmp = enc.encode(`<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/">
  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -2353,7 +2368,7 @@ async function buildPdfA(o) {
   const obj = (n, dict, data) => { offsets[n] = pos; add(`${n} 0 obj\n${dict}\n`); if (data) { add('stream\n'); add(data); add('\nendstream\n'); } add('endobj\n'); };
   const fname = toAscii(o.name), fd = pdfDate(fdate);
   add('%PDF-1.7\n%\xe2\xe3\xcf\xd3\n');
-  obj(1, `<< /Type /Catalog /Pages 2 0 R /Metadata 3 0 R /OutputIntents [4 0 R] /Names << /EmbeddedFiles << /Names [${hexUtf16(o.name)} 6 0 R] >> >> /AF [6 0 R]${ocProps}${labels} /PageMode /${pageMode} /Lang (tr-TR) /ViewerPreferences << /DisplayDocTitle true >> >>`);
+  obj(1, `<< /Type /Catalog /Pages 2 0 R /Metadata 3 0 R /OutputIntents [4 0 R] /Names << /EmbeddedFiles << /Names [${hexUtf16(o.name)} 6 0 R] >> >> /AF [6 0 R]${ocProps}${labels} /PageMode /${pageMode} /Lang (${PAGE_LOCALE}) /ViewerPreferences << /DisplayDocTitle true >> >>`);
   obj(2, `<< /Type /Pages /Kids [${pages.map((_, i) => `${pageNum(i)} 0 R`).join(' ')}] /Count ${pages.length} >>`);
   obj(3, `<< /Type /Metadata /Subtype /XML /Length ${xmp.length} >>`, xmp);
   obj(4, '<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier (sRGB) /Info (sRGB gamma 2.2) /DestOutputProfile 5 0 R >>');
@@ -2382,11 +2397,11 @@ async function buildPdfA(o) {
   const id = sha256Hex(asciiBytes(o.sha256 + now.toISOString())).slice(0, 32).toUpperCase();
   add(xr + `trailer\n<< /Size ${n} /Root 1 0 R /ID [<${id}> <${id}>] >>\nstartxref\n${xref}\n%%EOF\n`);
   return { blob: new Blob(parts, { type: 'application/pdf' }), size: pos, page: [pages[0].W, pages[0].H], pages: pages.length,
-    sheets: sheets ? sheets.count : 0, frames: frames.map((r, i) => ({ minX: r.minX, minY: r.minY, maxX: r.maxX, maxY: r.maxY, note: pages[i].rp ? `1:${String(pages[i].rp.N).replace('.', ',')} · ${pages[i].rp.paper}` : '' })),
+    sheets: sheets ? sheets.count : 0, frames: frames.map((r, i) => ({ minX: r.minX, minY: r.minY, maxX: r.maxX, maxY: r.maxY, note: pages[i].rp ? `1:${decimalText(pages[i].rp.N)} · ${pages[i].rp.paper}` : '' })),
     real: plan ? { papers: pages.filter(p => p.rp).map(p => p.rp.paper), scales: [...new Set(pages.filter(p => p.rp).map(p => p.rp.N))], fitted: frames.length - pages.filter(p => p.rp).length,
       unit: plan.unit || '', unitNote: plan.unitNote || '', reason: plan.reason || '' }
       // Gerçek ölçek seçili ama uygulanamadıysa kullanıcıya nedenini söyle
-      : d && o.opts.scale === 'real' && o.opts.layout === 'sheets' ? { papers: [], scales: [], fitted: 0, unit: '', unitNote: '', reason: 'pafta çerçevesi yok' } : null, outside: !!(sheets && sheets.outside), noSheets: !!d && o.opts.layout === 'sheets' && !sheets, layers: layers.length };
+      : d && o.opts.scale === 'real' && o.opts.layout === 'sheets' ? { papers: [], scales: [], fitted: 0, unit: '', unitNote: '', reason: lt('pafta çerçevesi yok', 'no sheet frames') } : null, outside: !!(sheets && sheets.outside), noSheets: !!d && o.opts.layout === 'sheets' && !sheets, layers: layers.length };
 }
 
 // ================= PDF okuma (ekleri bulma ve çıkarma) =================
@@ -2410,7 +2425,7 @@ function pdfParse(b, i) {
       i = skipWs(b, i); if (i >= b.length) throw TRUNC;
       if (b[i] === 62 && b[i + 1] === 62) return [d, i + 2];
       const [k, i2] = pdfParse(b, i);
-      if (typeof k !== 'string' || k[0] !== '/') throw new Error('PDF sözlüğü bozuk');
+      if (typeof k !== 'string' || k[0] !== '/') throw new Error(lt('PDF sözlüğü bozuk', 'The PDF dictionary is corrupt'));
       const [v, i3] = pdfParse(b, i2); d[k.slice(1)] = v; i = i3;
     }
   }
@@ -2451,7 +2466,7 @@ function pdfParse(b, i) {
   }
   let j = i; while (j < b.length && !isWs(b[j]) && !isDelim(b[j])) j++;
   if (j >= b.length) throw TRUNC;
-  if (j === i) throw new Error('PDF ayrıştırılamadı (konum ' + i + ')');
+  if (j === i) throw new Error(lt('PDF ayrıştırılamadı (konum ', 'Could not parse the PDF (position ') + i + ')');
   const tok = latin1(b.subarray(i, j));
   if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(tok)) {
     if (/^\d+$/.test(tok)) {
@@ -2474,19 +2489,19 @@ function pdfText(v) {
 async function readPdf(blob) {
   const size = blob.size;
   const head = await readBytes(blob, 0, Math.min(size, 1024));
-  if (latin1(head).indexOf('%PDF') < 0) throw new Error('Bu dosya PDF değil.');
+  if (latin1(head).indexOf('%PDF') < 0) throw new Error(lt('Bu dosya PDF değil.', 'This file is not a PDF.'));
   const src = { read: (a, b) => readBytes(blob, a, b), size };
   const offsets = new Map(), inline = new Map(), cache = new Map();
   let trailer = null, mode = 'xref';
   try {
     const tail = latin1(await readBytes(blob, Math.max(0, size - 4096), size));
-    const k = tail.lastIndexOf('startxref'); if (k < 0) throw new Error('startxref yok');
+    const k = tail.lastIndexOf('startxref'); if (k < 0) throw new Error(lt('startxref yok', 'no startxref'));
     let xoff = parseInt(tail.slice(k + 9).trim(), 10); const seen = new Set();
     while (Number.isFinite(xoff) && !seen.has(xoff)) {
       seen.add(xoff);
       let len = 1 << 16, s, ti;
       for (;;) { s = latin1(await src.read(xoff, Math.min(size, xoff + len))); ti = s.indexOf('trailer'); if (ti >= 0 || xoff + len >= size || len > 1 << 26) break; len *= 4; }
-      if (!/^\s*xref/.test(s) || ti < 0) throw new Error('xref tablosu değil');
+      if (!/^\s*xref/.test(s) || ti < 0) throw new Error(lt('xref tablosu değil', 'not an xref table'));
       const tok = s.slice(s.indexOf('xref') + 4, ti).trim().split(/\s+/);
       for (let i = 0; i + 1 < tok.length;) {
         const start = +tok[i], cnt = +tok[i + 1]; i += 2;
@@ -2497,7 +2512,7 @@ async function readPdf(blob) {
       if (!trailer) trailer = tr;
       xoff = tr.Prev;
     }
-    if (!trailer || !trailer.Root) throw new Error('trailer yok');
+    if (!trailer || !trailer.Root) throw new Error(lt('trailer yok', 'no trailer'));
   } catch (err) {
     mode = 'scan';
     const all = await readBytes(blob, 0, size); const s = latin1(all);
@@ -2516,7 +2531,7 @@ async function readPdf(blob) {
       const chunk = await src.read(off, Math.min(size, off + len));
       try {
         const [, i1] = pdfParse(chunk, 0); const [, i2] = pdfParse(chunk, i1); const [kw, i3] = pdfParse(chunk, i2);
-        if (!kw || kw.kw !== 'obj') throw new Error('obj bekleniyordu');
+        if (!kw || kw.kw !== 'obj') throw new Error(lt('obj bekleniyordu', 'obj expected'));
         const [value, i4] = pdfParse(chunk, i3);
         const res = { value };
         let k = skipWs(chunk, i4);
@@ -2641,7 +2656,7 @@ async function extractAttachment(info, att, onProgress, keep = true) {
   const len = Number.isFinite(att.length) ? att.length : 0;
   const data = info.blob.slice(att.start, att.start + len);
   const fl = att.filters;
-  if (fl.length > 1 || (fl.length === 1 && fl[0] !== 'FlateDecode')) throw new Error('Desteklenmeyen sıkıştırma: ' + fl.join(', '));
+  if (fl.length > 1 || (fl.length === 1 && fl[0] !== 'FlateDecode')) throw new Error(lt('Desteklenmeyen sıkıştırma: ', 'Unsupported compression: ') + fl.join(', '));
   return inflateAndHash(data, fl.length === 1, onProgress, keep);
 }
 
@@ -3006,7 +3021,7 @@ function buildMesh(d) {
     });
     if (parts[0].n || parts[1].n) cells.push({ x0: bb[0], y0: bb[1], x1: bb[2], y1: bb[3], s: parts[0], t: parts[1], lv: Math.floor(c / NC) });
   }
-  if (W !== N) throw new Error('önizleme ağı tutarsız');
+  if (W !== N) throw new Error(lt('önizleme ağı tutarsız', 'the preview mesh is inconsistent'));
   // Dolgular ve noktalar renk grubu başına
   const inside = (r, x, y) => {
     let c = false;
@@ -3081,8 +3096,80 @@ function el(tag, attrs, ...kids) {
   for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : String(k));
   return e;
 }
-const fmtBytes = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' KB' : (n / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' MB';
-const fmtInt = n => Number(n).toLocaleString('tr-TR');
+// ---------- Dil ----------
+// Sayfadaki sabit yazıların İngilizcesi (Türkçe metin → İngilizce); değişen yazılar lt() ile seçilir.
+const EN_TEXT = {
+  "Arşiv paketleyici": "Archive packager",
+  "Bölümler": "Sections",
+  "Dil": "Language",
+  "Paketle": "Package",
+  "Kontrol et": "Check",
+  "Dosyalar bu bilgisayardan çıkmaz; bütün işlem bu sayfada yapılır.": "Files never leave this computer; all processing happens on this page.",
+  "Baskı ayarları": "Print settings",
+  "Yeni eklenen dosyalara uygulanır.": "Applied to newly added files.",
+  "Değiştir": "Change",
+  "Sayfa düzeni": "Page layout",
+  "Pafta pafta": "Sheet by sheet",
+  "Tek sayfa": "Single page",
+  "Ölçek": "Scale",
+  "Sayfaya sığdır": "Fit to page",
+  "Gerçek ölçek": "True scale",
+  "Kâğıt": "Paper",
+  "Yön": "Orientation",
+  "Otomatik": "Automatic",
+  "Yatay": "Landscape",
+  "Dikey": "Portrait",
+  "Renk": "Color",
+  "Renkli": "Full color",
+  "Siyah-beyaz": "Black & white",
+  "DXF dosyalarını buraya bırakın": "Drop DXF files here",
+  "Başka DXF eklemek için buraya bırakın ya da tıklayın": "Drop more DXF files here or click to add them",
+  "Her dosya için arşive uygun bir PDF/A-3 hazırlanır: DXF belgenin içine kayıpsız gömülür, çizim katmanlarıyla sayfaya basılır ve sonuç doğrulanır.": "An archive-ready PDF/A-3 is prepared for each file: the DXF is embedded in the document losslessly, the drawing is printed on the page with its layers, and the result is verified.",
+  "Dosya seç": "Choose files",
+  "Örnek DXF ile dene": "Try a sample DXF",
+  "Birden fazla dosya seçebilirsiniz; ASCII ve binary DXF desteklenir.": "You can choose several files; ASCII and binary DXF are supported.",
+  "Dosyalar": "Files",
+  "Listeyi temizle": "Clear list",
+  "Tümünü ZIP indir": "Download all as ZIP",
+  "PDF ve DXF dosyalarını buraya bırakın": "Drop PDF and DXF files here",
+  "ya da tıklayıp seçin. Hangi dosyanın PDF, hangisinin DXF olduğu kendiliğinden anlaşılır.": "or click to choose them. Which file is the PDF and which is the DXF is detected automatically.",
+  "Ne bırakırsanız ne olur": "What happens with what you drop",
+  "PDF ve orijinal DXF": "PDF and original DXF",
+  "PDF'in içindeki DXF orijinalle bayt bayt aynı mı, çizimde fark var mı?": "Is the DXF inside the PDF byte-for-byte identical to the original, and does the drawing differ?",
+  "Yalnız PDF": "PDF only",
+  "İçindeki DXF çıkarılır ve PDF'e yazılmış SHA-256 özetiyle doğrulanır.": "The DXF inside is extracted and verified against the SHA-256 digest written in the PDF.",
+  "İki DXF": "Two DXFs",
+  "İki dosya bayt bayt ve çizim olarak karşılaştırılır.": "The two files are compared byte by byte and as drawings.",
+  "PDF/A belgesi": "PDF/A document",
+  "Bırakılmadı": "Not dropped",
+  "DXF dosyası": "DXF file",
+  "Temizle": "Clear",
+  "Gömme": "Embedding",
+  "DXF dosyası kayıpsız sıkıştırılarak (Flate) PDF/A-3'ün izin verdiği biçimde, kaynak dosya ilişkisiyle (AFRelationship: Source) belgeye eklenir.": "The DXF file is compressed losslessly (Flate) and added to the document the way PDF/A-3 allows, as its source file (AFRelationship: Source).",
+  "Çizim": "Drawing",
+  "Çizgi, yay, çember, elips, spline, polyline, tarama, yazı ve bloklar vektörel basılır; DXF katmanları PDF katmanı olur. Yazılar arşiv uyumu için çizgi fontuyla basılır.": "Lines, arcs, circles, ellipses, splines, polylines, hatches, text and blocks are printed as vectors; DXF layers become PDF layers. Text is printed with a stroke font for archival compliance.",
+  "Doğrulama": "Verification",
+  "Her PDF üretildikten sonra içindeki DXF geri çıkarılır ve SHA-256 özeti orijinal dosyayla karşılaştırılır. Resmî PDF/A uygunluk denetimi için veraPDF kullanılabilir.": "After each PDF is produced, the DXF inside is extracted again and its SHA-256 digest is compared with the original file. For a formal PDF/A conformance check you can use veraPDF.",
+};
+document.documentElement.lang = PAGE_LANG;
+if (PAGE_LANG === 'en') {
+  document.title = 'DXF → PDF/A-3 Packager';
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => (n.parentElement.closest('script, style, svg') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) { const k = n.nodeValue.trim(); if (EN_TEXT[k]) n.nodeValue = n.nodeValue.replace(k, EN_TEXT[k]); }
+  for (const e of document.querySelectorAll('[aria-label], [title]')) for (const a of ['aria-label', 'title']) { const v = e.getAttribute(a); if (v && EN_TEXT[v]) e.setAttribute(a, EN_TEXT[v]); }
+}
+// Dil değişince sayfa yenilenir (seçim DXF Görüntüleyici ile ortaktır).
+for (const b of document.querySelectorAll('nav.langs button')) {
+  b.setAttribute('aria-pressed', String(b.dataset.lang === PAGE_LANG));
+  b.addEventListener('click', () => {
+    if (b.dataset.lang === PAGE_LANG) return;
+    if (items.length && !confirm(lt('Dil değişince sayfa yenilenir ve dosya listesi temizlenir. Devam edilsin mi?', 'Changing the language reloads the page and clears the file list. Continue?'))) return;
+    try { localStorage.setItem('dxf-viewer.lang', b.dataset.lang); } catch { /* depo kapalı */ }
+    location.reload();
+  });
+}
+const fmtBytes = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toLocaleString(PAGE_LOCALE, { maximumFractionDigits: 1 }) + ' KB' : (n / 1048576).toLocaleString(PAGE_LOCALE, { maximumFractionDigits: 2 }) + ' MB';
+const fmtInt = n => Number(n).toLocaleString(PAGE_LOCALE);
 const tick = () => new Promise(r => setTimeout(r, 0));
 const baseName = n => n.replace(/\.[^.]*$/, '');
 // Küçük çizgi simgeleri (sabit içerik; kullanıcı verisi girmez)
@@ -3153,9 +3240,9 @@ class Viewer {
     this.wrap = wrap; this.canvas = el('canvas'); this.dark = true;
     this.msgEl = el('div', { class: 'msg' });
     const tools = el('div', { class: 'tools' },
-      el('button', { type: 'button', title: 'Tüm çizimi sığdır (çift tık)', onclick: () => this.group.fit() }, icon('fit'), 'Sığdır'),
-      el('button', { type: 'button', title: 'Zemin rengini değiştir', onclick: () => { for (const v of this.group.viewers) { v.dark = !v.dark; v.wrap.classList.toggle('light', !v.dark); } this.group.render(); } }, icon('bg'), 'Zemin'));
-    wrap.append(this.canvas, tools, this.msgEl, el('div', { class: 'vhint' }, 'Tekerlek: yakınlaştır · Sürükle: kaydır · Çift tık: sığdır'));
+      el('button', { type: 'button', title: lt('Tüm çizimi sığdır (çift tık)', 'Fit the whole drawing (double-click)'), onclick: () => this.group.fit() }, icon('fit'), lt('Sığdır', 'Fit')),
+      el('button', { type: 'button', title: lt('Zemin rengini değiştir', 'Change the background color'), onclick: () => { for (const v of this.group.viewers) { v.dark = !v.dark; v.wrap.classList.toggle('light', !v.dark); } this.group.render(); } }, icon('bg'), lt('Zemin', 'Background')));
+    wrap.append(this.canvas, tools, this.msgEl, el('div', { class: 'vhint' }, lt('Tekerlek: yakınlaştır · Sürükle: kaydır · Çift tık: sığdır', 'Wheel: zoom · Drag: pan · Double-click: fit')));
     if (label) wrap.append(el('div', { class: 'label' }, label));
     this.bindEvents();
     this.ro = new ResizeObserver(() => this.group && this.group.refit()); this.ro.observe(this.canvas);
@@ -3300,7 +3387,7 @@ void main() { ivec2 p = ivec2(gl_FragCoord.xy); bool a = texelFetch(uA, p, 0).a 
     for (const r of m.groups) { const L = e.byLv[r.g.lv || 0]; if (r.tn) (r.g.mask ? L.masks : L.tris).push(r); if (r.pn) L.pts.push(r); }
     for (const c of m.cells) e.byLv[c.lv || 0].cells.push(c);
     store.set(d, e); used += e.bytes;
-    if (gl.getError() === gl.OUT_OF_MEMORY) { release(d); throw new Error('Ekran kartı belleği yetmedi.'); }
+    if (gl.getError() === gl.OUT_OF_MEMORY) { release(d); throw new Error(lt('Ekran kartı belleği yetmedi.', 'Not enough graphics memory.')); }
     if (used > BUDGET) for (const [k, x] of [...store].sort((p, q) => p[1].t - q[1].t)) { if (used <= BUDGET) break; if (k !== d) release(k); }
     return e;
   }
@@ -3471,13 +3558,13 @@ function renderDrawing(ctx, d, v, W, H, dpr, dark, mono, clear) {
 }
 class DrawingViewer extends Viewer {
   constructor(wrap, label) { super(wrap, label); this.d = null; this.frames = null; this.showFrames = true; }
-  set(d) { this.d = d; this.msg(d && d.empty ? 'Çizimde gösterilebilir nesne bulunamadı.' : ''); this.group.v = null; this.group.render(); }
+  set(d) { this.d = d; this.msg(d && d.empty ? lt('Çizimde gösterilebilir nesne bulunamadı.', 'The drawing has no objects that can be shown.') : ''); this.group.v = null; this.group.render(); }
   drawings() { return [this.d]; }
   // PDF'e ayrı sayfa olarak basılan pafta çerçeveleri (sayfa sırasıyla); yoksa düğme gizlenir
   setFrames(frames) {
     this.frames = frames && frames.length ? frames : null;
     if (!this.frameBtn) {
-      this.frameBtn = el('button', { type: 'button', title: "PDF'te ayrı sayfa olan pafta çerçevelerini göster/gizle", onclick: () => { this.showFrames = !this.showFrames; this.frameBtn.classList.toggle('on', this.showFrames); this.group.render(); } }, icon('frames'), 'Paftalar');
+      this.frameBtn = el('button', { type: 'button', title: lt("PDF'te ayrı sayfa olan pafta çerçevelerini göster/gizle", 'Show/hide the sheet frames that are separate pages in the PDF'), onclick: () => { this.showFrames = !this.showFrames; this.frameBtn.classList.toggle('on', this.showFrames); this.group.render(); } }, icon('frames'), lt('Paftalar', 'Sheets'));
       this.wrap.querySelector('.tools').prepend(this.frameBtn);
     }
     this.frameBtn.style.display = this.frames ? '' : 'none';
@@ -3562,9 +3649,9 @@ for (const g of document.querySelectorAll('.seg')) Object.defineProperty(g, 'val
 const opts = () => ({ page: $('#optPage').value, orient: $('#optOrient').value, mono: $('#optMono').value === '1', panel: 'oc', layout: $('#optLayout').value, scale: $('#optLayout').value === 'sheets' ? $('#optScale').value : 'fit' });
 // Seçilen değerin altında ne yaptığını anlatan kısa açıklama
 const HINTS = {
-  optLayout: { sheets: 'Her pafta ayrı sayfa olur; hepsi tek PDF/A dosyasında.', single: 'Bütün çizim tek sayfaya sığdırılır.' },
-  optScale: { fit: 'Her pafta seçili kâğıda sığdırılır.', real: 'Paftadaki ölçek (ör. 1/50) korunur; kâğıt paftaya göre seçilir.' },
-  optPage: { real: 'Gerçek ölçekte yalnızca ölçeği bulunamayan sayfalar için.' }
+  optLayout: { sheets: lt('Her pafta ayrı sayfa olur; hepsi tek PDF/A dosyasında.', 'Each sheet becomes a separate page, all in one PDF/A file.'), single: lt('Bütün çizim tek sayfaya sığdırılır.', 'The whole drawing is fitted on one page.') },
+  optScale: { fit: lt('Her pafta seçili kâğıda sığdırılır.', 'Each sheet is fitted to the selected paper.'), real: lt('Paftadaki ölçek (ör. 1/50) korunur; kâğıt paftaya göre seçilir.', 'The scale on the sheet (e.g. 1/50) is kept; the paper is chosen to fit the sheet.') },
+  optPage: { real: lt('Gerçek ölçekte yalnızca ölçeği bulunamayan sayfalar için.', 'With true scale, only for pages whose scale could not be found.') }
 };
 function syncSettings() {
   const layout = $('#optLayout').value, scale = $('#optScale').value;
@@ -3585,8 +3672,8 @@ function syncStale() {
   const st = staleItems(), n = st.length;
   $('#staleBox').hidden = !n;
   if (n) {
-    $('#staleText').textContent = `Ayarlar değişti. ${n === 1 ? 'Bir dosya' : fmtInt(n) + ' dosya'} önceki ayarlarla üretildi.`;
-    $('#btnRebuildAll').textContent = n === 1 ? 'Yeni ayarlarla oluştur' : `${fmtInt(n)} dosyayı yeni ayarlarla oluştur`;
+    $('#staleText').textContent = lt(`Ayarlar değişti. ${n === 1 ? 'Bir dosya' : fmtInt(n) + ' dosya'} önceki ayarlarla üretildi.`, `The settings changed. ${n === 1 ? 'One file was' : fmtInt(n) + ' files were'} produced with the previous settings.`);
+    $('#btnRebuildAll').textContent = n === 1 ? lt('Yeni ayarlarla oluştur', 'Rebuild with the new settings') : lt(`${fmtInt(n)} dosyayı yeni ayarlarla oluştur`, `Rebuild ${fmtInt(n)} files with the new settings`);
   }
   for (const i of items) { i.card.staleTag.hidden = !st.includes(i); i.card.removeBtn.disabled = !!i.busy; }
 }
@@ -3597,22 +3684,22 @@ $('#btnRebuildAll').addEventListener('click', async e => {
 for (const g of document.querySelectorAll('.seg')) g.addEventListener('change', syncSettings);
 $('#btnSettings').addEventListener('click', () => {
   const open = $('.settings').classList.toggle('collapsed') === false;
-  $('#btnSettings').textContent = open ? 'Kapat' : 'Değiştir'; $('#btnSettings').setAttribute('aria-expanded', open);
+  $('#btnSettings').textContent = open ? lt('Kapat', 'Close') : lt('Değiştir', 'Change'); $('#btnSettings').setAttribute('aria-expanded', open);
 });
 addEventListener('pageshow', syncSettings);
 syncSettings();
 setupDrop($('#packDrop'), $('#packInput'), files => { for (const f of files) queue.push({ file: f }); runQueue(); });
 $('#btnSample').addEventListener('click', e => {
   e.stopPropagation();
-  const f = new File([C.sampleDxf()], 'ornek-kat-plani.dxf', { type: 'image/vnd.dxf', lastModified: Date.now() });
+  const f = new File([C.sampleDxf()], lt('ornek-kat-plani.dxf', 'sample-floor-plan.dxf'), { type: 'image/vnd.dxf', lastModified: Date.now() });
   queue.push({ file: f }); runQueue();
 });
 $('#btnZip').addEventListener('click', async () => {
   const ready = items.filter(x => x.pdf);
   if (!ready.length) return;
-  const btn = $('#btnZip'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'ZIP hazırlanıyor…';
+  const btn = $('#btnZip'); btn.disabled = true; const old = btn.textContent; btn.textContent = lt('ZIP hazırlanıyor…', 'Preparing the ZIP…');
   const used = new Set(), uniq = n => { let c = n, k = 1; while (used.has(c.toLowerCase())) c = n.replace(/\.pdf$/i, ` (${++k}).pdf`); used.add(c.toLowerCase()); return c; };
-  try { const z = await C.makeZip(ready.map(x => ({ name: uniq(baseName(x.file.name) + '.pdf'), blob: x.pdf.blob }))); download(z, 'dxf-pdfa-paketi.zip'); }
+  try { const z = await C.makeZip(ready.map(x => ({ name: uniq(baseName(x.file.name) + '.pdf'), blob: x.pdf.blob }))); download(z, lt('dxf-pdfa-paketi.zip', 'dxf-pdfa-package.zip')); }
   finally { btn.textContent = old; btn.disabled = false; }
 });
 function download(blob, name) { const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
@@ -3620,10 +3707,10 @@ async function runQueue() { if (running) return; running = true; try { while (qu
 
 function createCard(name) {
   const c = {};
-  c.badge = el('span', { class: 'badge' }, 'Sırada');
-  c.sub = el('div', { class: 'sub' }, 'Sırada bekliyor');
-  c.staleTag = el('span', { class: 'tag-stale', hidden: true, title: 'Bu PDF önceki baskı ayarlarıyla üretildi' }, 'Önceki ayarlar');
-  c.removeBtn = el('button', { type: 'button', class: 'icon-btn', title: 'Listeden kaldır', 'aria-label': 'Listeden kaldır', disabled: true }, ico('M4 4l8 8M12 4l-8 8'));
+  c.badge = el('span', { class: 'badge' }, lt('Sırada', 'Queued'));
+  c.sub = el('div', { class: 'sub' }, lt('Sırada bekliyor', 'Waiting in the queue'));
+  c.staleTag = el('span', { class: 'tag-stale', hidden: true, title: lt('Bu PDF önceki baskı ayarlarıyla üretildi', 'This PDF was produced with the previous print settings') }, lt('Önceki ayarlar', 'Previous settings'));
+  c.removeBtn = el('button', { type: 'button', class: 'icon-btn', title: lt('Listeden kaldır', 'Remove from the list'), 'aria-label': lt('Listeden kaldır', 'Remove from the list'), disabled: true }, ico('M4 4l8 8M12 4l-8 8'));
   c.viewWrap = el('div', { class: 'viewer' });
   c.group = new ViewGroup(); c.viewer = c.group.add(new DrawingViewer(c.viewWrap));
   c.antet = el('div', { class: 'antet skel' });
@@ -3637,10 +3724,10 @@ function createCard(name) {
     el('header', { class: 'card-head' }, fileIcon(), el('div', { class: 'file-meta' }, el('h3', null, name), c.sub), c.staleTag, c.badge, c.removeBtn),
     el('div', { class: 'progress' }, c.bar),
     c.body = el('div', { class: 'card-body' }, c.viewWrap,
-      el('div', { class: 'info' }, c.verify, c.status, c.antet, c.notes, c.actions, el('details', { class: 'tech' }, el('summary', null, 'Teknik ayrıntılar'), c.table))),
+      el('div', { class: 'info' }, c.verify, c.status, c.antet, c.notes, c.actions, el('details', { class: 'tech' }, el('summary', null, lt('Teknik ayrıntılar', 'Technical details')), c.table))),
     c.iframeBox);
   $('#packList').prepend(c.root);
-  c.setStatus = (t, badge, cls) => { c.status.textContent = t || ''; if (badge) { c.badge.textContent = badge; c.badge.className = 'badge' + (cls ? ' ' + cls : badge === 'İşleniyor' ? ' run' : ''); } };
+  c.setStatus = (t, badge, cls) => { c.status.textContent = t || ''; if (badge) { c.badge.textContent = badge; c.badge.className = 'badge' + (cls ? ' ' + cls : badge === lt('İşleniyor', 'Processing') ? ' run' : ''); } };
   c.progress = p => { c.bar.style.width = Math.round(p * 100) + '%'; };
   c.rows = rows => { c.table.replaceChildren(...rows.filter(Boolean).map(([k, v, cls]) => el('tr', null, el('td', null, k), el('td', { class: cls || '' }, v)))); };
   // Pafta anteti gibi altı hücre: başlık, değer, alt satır
@@ -3652,51 +3739,51 @@ function createCard(name) {
   c.setAntet(null);
   return c;
 }
-const ANTET_SKEL = [['PDF/A-3'], ['Sayfa'], ['Ölçek'], ['Kâğıt'], ['Katman'], ['Gömülü DXF']];
-const ORIENT = { auto: 'yön çizime göre', land: 'yatay', port: 'dikey' };
-const fmtScale = n => '1:' + String(n).replace('.', ',');
+const ANTET_SKEL = [['PDF/A-3'], [lt('Sayfa', 'Pages')], [lt('Ölçek', 'Scale')], [lt('Kâğıt', 'Paper')], [lt('Katman', 'Layers')], [lt('Gömülü DXF', 'Embedded DXF')]];
+const ORIENT = { auto: lt('yön çizime göre', 'orientation follows the drawing'), land: lt('yatay', 'landscape'), port: lt('dikey', 'portrait') };
+const fmtScale = n => '1:' + decimalText(n);
 function antet(item) {
   const p = item.pdf; if (!p) return null;
   const r = p.real, o = item.opt, drawn = p.layers > 0;
-  const ratio = (p.size / item.file.size * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 });
-  const cells = [['PDF/A-3', fmtBytes(p.size), `DXF'in %${ratio}'i`],
-    ['Sayfa', fmtInt(p.pages), p.sheets ? `${fmtInt(p.sheets)} pafta${p.outside ? ' + pafta dışı' : ''}` : p.noSheets ? 'pafta çerçevesi yok' : 'tek sayfa']];
+  const ratio = (p.size / item.file.size * 100).toLocaleString(PAGE_LOCALE, { maximumFractionDigits: 1 });
+  const cells = [['PDF/A-3', fmtBytes(p.size), lt(`DXF'in %${ratio}'i`, `${ratio}% of the DXF`)],
+    [lt('Sayfa', 'Pages'), fmtInt(p.pages), p.sheets ? lt(`${fmtInt(p.sheets)} pafta${p.outside ? ' + pafta dışı' : ''}`, `${fmtInt(p.sheets)} ${p.sheets === 1 ? 'sheet' : 'sheets'}${p.outside ? ' + outside sheets' : ''}`) : p.noSheets ? lt('pafta çerçevesi yok', 'no sheet frames') : lt('tek sayfa', 'single page')]];
   if (r && r.papers.length) {
     const cnt = new Map(); for (const x of r.papers) cnt.set(x, (cnt.get(x) || 0) + 1);
-    cells.push(['Ölçek', r.scales.map(fmtScale).join(', '), 'gerçek ölçek'],
-      ['Kâğıt', [...cnt].map(([k, v]) => v > 1 ? `${v}× ${k}` : k).join(', '), r.fitted || p.outside ? `diğer sayfalar ${o.page}` : 'paftaya göre seçildi']);
+    cells.push([lt('Ölçek', 'Scale'), r.scales.map(fmtScale).join(', '), lt('gerçek ölçek', 'true scale')],
+      [lt('Kâğıt', 'Paper'), [...cnt].map(([k, v]) => v > 1 ? `${v}× ${k}` : k).join(', '), r.fitted || p.outside ? lt(`diğer sayfalar ${o.page}`, `other pages ${o.page}`) : lt('paftaya göre seçildi', 'chosen per sheet')]);
   } else {
-    cells.push(['Ölçek', drawn ? 'Sığdırıldı' : '—', drawn ? (p.sheets ? 'her pafta kâğıda' : 'çizim kâğıda') : 'çizim basılmadı'], ['Kâğıt', o.page, ORIENT[o.orient] || '']);
+    cells.push([lt('Ölçek', 'Scale'), drawn ? lt('Sığdırıldı', 'Fitted') : '—', drawn ? (p.sheets ? lt('her pafta kâğıda', 'each sheet to the paper') : lt('çizim kâğıda', 'drawing to the paper')) : lt('çizim basılmadı', 'drawing not printed')], [lt('Kâğıt', 'Paper'), o.page, ORIENT[o.orient] || '']);
   }
-  cells.push(['Katman', fmtInt(p.layers), drawn ? "PDF'te aç/kapa" : 'çizim basılmadı'], ['Gömülü DXF', fmtBytes(item.compSize), 'kayıpsız sıkıştırılmış']);
+  cells.push([lt('Katman', 'Layers'), fmtInt(p.layers), drawn ? lt("PDF'te aç/kapa", 'toggle in the PDF') : lt('çizim basılmadı', 'drawing not printed')], [lt('Gömülü DXF', 'Embedded DXF'), fmtBytes(item.compSize), lt('kayıpsız sıkıştırılmış', 'losslessly compressed')]);
   return cells;
 }
 // Kullanıcının bilmesi gerekenler: uygulanamayan ayarlar, varsayımlar, sayfada görünmeyen nesneler
 function notes(item) {
   const n = [], p = item.pdf, r = p && p.real, sm = item.summary;
   if (p) {
-    if (!(p.layers > 0)) n.push(['warn', 'Çizim PDF sayfasına basılmadı; DXF belgenin içinde eksiksiz duruyor.']);
-    if (p.noSheets) n.push(['info', 'Pafta çerçevesi bulunamadı; çizim tek sayfaya basıldı.']);
-    else if (r && !r.papers.length) n.push(['warn', `Gerçek ölçek uygulanamadı: ${r.reason || 'ölçek bulunamadı'}. Paftalar ${item.opt.page} kâğıda sığdırıldı.`]);
-    else if (r && r.fitted) n.push(['warn', `${fmtInt(r.fitted)} pafta gerçek ölçekte basılamadı; ${item.opt.page} kâğıda sığdırıldı.`]);
-    if (r && r.unitNote) n.push(['info', `Çizim birimi ${r.unit} kabul edildi (${r.unitNote}).`]);
-    if (p.outside) n.push(['info', 'Hiçbir paftaya girmeyen nesneler son sayfada (Pafta dışı).']);
+    if (!(p.layers > 0)) n.push(['warn', lt('Çizim PDF sayfasına basılmadı; DXF belgenin içinde eksiksiz duruyor.', 'The drawing was not printed on the PDF page; the DXF is fully preserved inside the document.')]);
+    if (p.noSheets) n.push(['info', lt('Pafta çerçevesi bulunamadı; çizim tek sayfaya basıldı.', 'No sheet frames were found; the drawing was printed on a single page.')]);
+    else if (r && !r.papers.length) n.push(['warn', lt(`Gerçek ölçek uygulanamadı: ${r.reason || 'ölçek bulunamadı'}. Paftalar ${item.opt.page} kâğıda sığdırıldı.`, `True scale could not be applied: ${r.reason || 'no scale found'}. The sheets were fitted to ${item.opt.page} paper.`)]);
+    else if (r && r.fitted) n.push(['warn', lt(`${fmtInt(r.fitted)} pafta gerçek ölçekte basılamadı; ${item.opt.page} kâğıda sığdırıldı.`, `${fmtInt(r.fitted)} ${r.fitted === 1 ? 'sheet' : 'sheets'} could not be printed at true scale; fitted to ${item.opt.page} paper.`)]);
+    if (r && r.unitNote) n.push(['info', lt(`Çizim birimi ${r.unit} kabul edildi (${r.unitNote}).`, `The drawing unit was taken as ${r.unit} (${r.unitNote}).`)]);
+    if (p.outside) n.push(['info', lt('Hiçbir paftaya girmeyen nesneler son sayfada (Pafta dışı).', 'Objects outside every sheet are on the last page (Outside sheets).')]);
   }
-  if (sm && sm.unsupported.length) n.push(['info', `Sayfada gösterilemeyen nesneler: ${sm.unsupported.map(([t, k]) => `${t} ${fmtInt(k)}`).join(', ')}. DXF içinde eksiksiz korunur.`]);
+  if (sm && sm.unsupported.length) n.push(['info', lt(`Sayfada gösterilemeyen nesneler: ${sm.unsupported.map(([t, k]) => `${t} ${fmtInt(k)}`).join(', ')}. DXF içinde eksiksiz korunur.`, `Objects that cannot be shown on the page: ${sm.unsupported.map(([t, k]) => `${t} ${fmtInt(k)}`).join(', ')}. They are fully preserved in the DXF.`)]);
   return n;
 }
 function techRows(item) {
   const s = item.sniff, sm = item.summary, r = [];
-  r.push(['Boyut', `${fmtBytes(item.file.size)} (${fmtInt(item.file.size)} bayt)`]);
-  if (s) r.push(['Tür / sürüm', `${s.kind === 'binary' ? 'Binary' : 'ASCII'} DXF · ${C.versionLabel(s.version)}`]);
+  r.push([lt('Boyut', 'Size'), `${fmtBytes(item.file.size)} (${fmtInt(item.file.size)} ${lt('bayt', 'bytes')})`]);
+  if (s) r.push([lt('Tür / sürüm', 'Type / version'), `${s.kind === 'binary' ? 'Binary' : 'ASCII'} DXF · ${C.versionLabel(s.version)}`]);
   if (sm) {
-    r.push(['Nesneler', `${fmtInt(sm.total)} · ` + sm.counts.slice(0, 6).map(([t, n]) => `${t} ${fmtInt(n)}`).join(', ') + (sm.counts.length > 6 ? ' …' : '')]);
-    r.push(['Katman / blok', `${fmtInt(sm.layers)} katman · ${fmtInt(sm.blocks)} blok` + (sm.units ? ` · birim: ${sm.units}` : '')]);
+    r.push([lt('Nesneler', 'Objects'), `${fmtInt(sm.total)} · ` + sm.counts.slice(0, 6).map(([t, n]) => `${t} ${fmtInt(n)}`).join(', ') + (sm.counts.length > 6 ? ' …' : '')]);
+    r.push([lt('Katman / blok', 'Layers / blocks'), lt(`${fmtInt(sm.layers)} katman · ${fmtInt(sm.blocks)} blok`, `${fmtInt(sm.layers)} layers · ${fmtInt(sm.blocks)} blocks`) + (sm.units ? lt(` · birim: ${sm.units}`, ` · unit: ${sm.units}`) : '')]);
   }
   if (item.sha256) r.push(['SHA-256', item.sha256, 'mono']);
-  if (item.pdf) r.push(['PDF/A-3', `${fmtBytes(item.pdf.size)} (${fmtInt(item.pdf.size)} bayt) · ${fmtInt(item.pdf.pages)} sayfa · PDF/A-3b`]);
-  if (item.compSize) r.push(['Gömülü DXF', `${fmtBytes(item.compSize)} (Flate, kayıpsız)`]);
-  if (item.parseMs) r.push(['Okuma süresi', `${fmtInt(Math.round(item.parseMs))} ms`]);
+  if (item.pdf) r.push(['PDF/A-3', `${fmtBytes(item.pdf.size)} (${fmtInt(item.pdf.size)} ${lt('bayt', 'bytes')}) · ${fmtInt(item.pdf.pages)} ${lt('sayfa', 'pages')} · PDF/A-3b`]);
+  if (item.compSize) r.push([lt('Gömülü DXF', 'Embedded DXF'), `${fmtBytes(item.compSize)} (Flate, ${lt('kayıpsız', 'lossless')})`]);
+  if (item.parseMs) r.push([lt('Okuma süresi', 'Read time'), `${fmtInt(Math.round(item.parseMs))} ms`]);
   return r;
 }
 function renderInfo(item) {
@@ -3728,7 +3815,7 @@ async function rebuild(item) {
   if (item.busy || !item.comp) return;
   const c = item.card; item.busy = true; syncStale();
   try { c.iframeBox.classList.add('hidden'); await buildAndVerify(item); }
-  catch (e) { console.error(e); c.setStatus('', 'Hata', 'bad'); c.verify.className = 'verify bad'; c.verify.textContent = e.message || String(e); }
+  catch (e) { console.error(e); c.setStatus('', lt('Hata', 'Error'), 'bad'); c.verify.className = 'verify bad'; c.verify.textContent = e.message || String(e); }
   finally { item.busy = false; syncStale(); }
 }
 async function processFile(job) {
@@ -3736,18 +3823,18 @@ async function processFile(job) {
   const item = { file, card: c, busy: true }; items.push(item); syncList();
   c.removeBtn.addEventListener('click', () => removeItem(item));
   try {
-    c.setStatus('Dosya inceleniyor…', 'İşleniyor');
+    c.setStatus(lt('Dosya inceleniyor…', 'Inspecting the file…'), lt('İşleniyor', 'Processing'));
     const sniff = await C.sniffDxf(file);
-    if (!sniff) throw new Error('Bu dosya DXF gibi görünmüyor (ASCII ya da binary DXF başlığı bulunamadı).');
+    if (!sniff) throw new Error(lt('Bu dosya DXF gibi görünmüyor (ASCII ya da binary DXF başlığı bulunamadı).', 'This file does not look like a DXF (no ASCII or binary DXF header was found).'));
     item.sniff = sniff; renderInfo(item);
     await preparePreview(item, job.force);
-    c.setStatus('SHA-256 özeti hesaplanıyor ve dosya sıkıştırılıyor…');
+    c.setStatus(lt('SHA-256 özeti hesaplanıyor ve dosya sıkıştırılıyor…', 'Computing the SHA-256 digest and compressing the file…'));
     Object.assign(item, await C.hashAndDeflate(file, p => c.progress(p * 0.7)));
     renderInfo(item);
     await buildAndVerify(item);
   } catch (e) {
     console.error(e);
-    c.setStatus('', 'Hata', 'bad'); c.verify.className = 'verify bad'; c.verify.textContent = e.message || String(e); c.progress(0);
+    c.setStatus('', lt('Hata', 'Error'), 'bad'); c.verify.className = 'verify bad'; c.verify.textContent = e.message || String(e); c.progress(0);
     c.antet.hidden = true; c.sub.textContent = fmtBytes(file.size);
     if (!item.drawing) { c.viewWrap.hidden = true; c.body.classList.add('noview'); }
     item.error = e;
@@ -3756,13 +3843,13 @@ async function processFile(job) {
 async function preparePreview(item, force) {
   const c = item.card;
   if (item.file.size > PREVIEW_LIMIT && !force) {
-    item.reason = `Dosya ${fmtBytes(PREVIEW_LIMIT)} önizleme sınırından büyük olduğu için çizim okunmadı.`;
-    c.viewer.msg(item.reason + ' Paketleme yine de yapılır.');
-    const b = el('button', { type: 'button', class: 'btn', onclick: async () => { b.remove(); await preparePreview(item, true); renderInfo(item); if (item.comp) await rebuild(item); } }, 'Yine de önizle (bellek yoğun)');
+    item.reason = lt(`Dosya ${fmtBytes(PREVIEW_LIMIT)} önizleme sınırından büyük olduğu için çizim okunmadı.`, `The drawing was not read because the file is larger than the ${fmtBytes(PREVIEW_LIMIT)} preview limit.`);
+    c.viewer.msg(item.reason + lt(' Paketleme yine de yapılır.', ' It is packaged anyway.'));
+    const b = el('button', { type: 'button', class: 'btn', onclick: async () => { b.remove(); await preparePreview(item, true); renderInfo(item); if (item.comp) await rebuild(item); } }, lt('Yine de önizle (bellek yoğun)', 'Preview anyway (memory-intensive)'));
     c.actions.append(b);
     return;
   }
-  c.setStatus('Çizim okunuyor…'); c.viewer.msg('Çizim okunuyor…'); await tick();
+  c.setStatus(lt('Çizim okunuyor…', 'Reading the drawing…')); c.viewer.msg(lt('Çizim okunuyor…', 'Reading the drawing…')); await tick();
   try {
     const t0 = performance.now();
     item.model = await C.loadDxf(item.file, item.sniff);
@@ -3774,69 +3861,69 @@ async function preparePreview(item, force) {
     renderInfo(item);
   } catch (e) {
     console.error(e);
-    item.reason = 'Çizim okunamadı: ' + e.message;
-    c.viewer.msg(item.reason + ' Paketleme yine de yapılır.');
+    item.reason = lt('Çizim okunamadı: ', 'Could not read the drawing: ') + e.message;
+    c.viewer.msg(item.reason + lt(' Paketleme yine de yapılır.', ' It is packaged anyway.'));
   }
 }
 async function buildAndVerify(item) {
   const c = item.card, o = opts(); item.opt = o;
-  c.setStatus('PDF/A-3 oluşturuluyor…', 'İşleniyor'); c.progress(0.75); await tick();
+  c.setStatus(lt('PDF/A-3 oluşturuluyor…', 'Creating the PDF/A-3…'), lt('İşleniyor', 'Processing')); c.progress(0.75); await tick();
   item.pdf = await C.buildPdfA({ name: item.file.name, size: item.file.size, lastModified: item.file.lastModified, sha256: item.sha256, comp: item.comp, compSize: item.compSize,
     kind: item.sniff.kind, version: item.sniff.version, units: item.model ? item.model.units : 0, entityTotal: item.summary ? item.summary.total : null, drawing: item.drawing || null, reason: item.reason, opts: o });
   if (c.viewer) c.viewer.setFrames(item.pdf.frames);
-  c.setStatus('Doğrulanıyor: DXF, üretilen PDF\'ten geri çıkarılıp karşılaştırılıyor…'); c.progress(0.85);
+  c.setStatus(lt('Doğrulanıyor: DXF, üretilen PDF\'ten geri çıkarılıp karşılaştırılıyor…', 'Verifying: extracting the DXF from the produced PDF and comparing it…')); c.progress(0.85);
   const info = await C.readPdf(item.pdf.blob);
   const att = info.attachments[0];
-  if (!att) throw new Error('Doğrulama başarısız: üretilen PDF\'te ek bulunamadı.');
+  if (!att) throw new Error(lt('Doğrulama başarısız: üretilen PDF\'te ek bulunamadı.', 'Verification failed: no attachment was found in the produced PDF.'));
   const ex = await C.extractAttachment(info, att, n => c.progress(0.85 + 0.15 * n / item.file.size), false);
   const ok = ex.sha256 === item.sha256 && ex.size === item.file.size;
   item.verified = ok;
   c.progress(1); setTimeout(() => c.progress(0), 600);
   c.verify.className = 'verify ' + (ok ? 'ok' : 'bad');
   c.verify.replaceChildren(el('div', null, ...(ok
-    ? [el('b', null, 'Doğrulandı.'), ` PDF'ten geri çıkarılan DXF orijinalle bayt bayt aynı; SHA-256 özeti eşleşiyor. PDF/A-${info.pdfa ? info.pdfa.part + info.pdfa.conformance : '?'} beyanı var.`]
-    : [el('b', null, 'Doğrulama başarısız.'), ` Geri çıkarılan dosya farklı (${fmtInt(ex.size)} bayt, SHA-256 ${ex.sha256.slice(0, 16)}…).`])));
+    ? [el('b', null, lt('Doğrulandı.', 'Verified.')), lt(` PDF'ten geri çıkarılan DXF orijinalle bayt bayt aynı; SHA-256 özeti eşleşiyor. PDF/A-${info.pdfa ? info.pdfa.part + info.pdfa.conformance : '?'} beyanı var.`, ` The DXF extracted from the PDF is byte-for-byte identical to the original; the SHA-256 digests match. The document declares PDF/A-${info.pdfa ? info.pdfa.part + info.pdfa.conformance : '?'}.`)]
+    : [el('b', null, lt('Doğrulama başarısız.', 'Verification failed.')), lt(` Geri çıkarılan dosya farklı (${fmtInt(ex.size)} bayt, SHA-256 ${ex.sha256.slice(0, 16)}…).`, ` The extracted file differs (${fmtInt(ex.size)} bytes, SHA-256 ${ex.sha256.slice(0, 16)}…).`)])));
   renderInfo(item);
-  c.setStatus('', ok ? 'Hazır' : 'Hata', ok ? 'ok' : 'bad');
+  c.setStatus('', ok ? lt('Hazır', 'Ready') : lt('Hata', 'Error'), ok ? 'ok' : 'bad');
   if (item.url) URL.revokeObjectURL(item.url);
   item.url = URL.createObjectURL(item.pdf.blob);
-  const viewBtn = el('button', { type: 'button', class: 'btn' }, icon('eye'), el('span', null, 'PDF\'i görüntüle'));
+  const viewBtn = el('button', { type: 'button', class: 'btn' }, icon('eye'), el('span', null, lt('PDF\'i görüntüle', 'View the PDF')));
   viewBtn.addEventListener('click', () => {
     const open = c.iframeBox.classList.toggle('hidden') === false;
-    viewBtn.lastChild.textContent = open ? 'Görüntüyü kapat' : 'PDF\'i görüntüle';
-    if (open) c.iframeBox.replaceChildren(el('iframe', { src: item.url, title: 'PDF önizleme' }));
+    viewBtn.lastChild.textContent = open ? lt('Görüntüyü kapat', 'Close the view') : lt('PDF\'i görüntüle', 'View the PDF');
+    if (open) c.iframeBox.replaceChildren(el('iframe', { src: item.url, title: lt('PDF önizleme', 'PDF preview') }));
   });
-  const again = el('button', { type: 'button', class: 'btn ghost', title: 'Soldaki baskı ayarlarıyla PDF\'i yeniden üret' }, icon('redo'), 'Yeniden oluştur');
+  const again = el('button', { type: 'button', class: 'btn ghost', title: lt('Soldaki baskı ayarlarıyla PDF\'i yeniden üret', 'Rebuild the PDF with the print settings on the left') }, icon('redo'), lt('Yeniden oluştur', 'Rebuild'));
   again.addEventListener('click', () => rebuild(item));
-  const keep = [...c.actions.querySelectorAll('button')].filter(b => b.textContent.startsWith('Yine de'));
-  c.actions.replaceChildren(el('a', { class: 'btn primary', href: item.url, download: baseName(item.file.name) + '.pdf' }, icon('down'), 'PDF\'i indir', el('span', { class: 'size' }, fmtBytes(item.pdf.size))), viewBtn, again, ...keep);
+  const keep = [...c.actions.querySelectorAll('button')].filter(b => b.textContent.startsWith(lt('Yine de', 'Preview anyway')));
+  c.actions.replaceChildren(el('a', { class: 'btn primary', href: item.url, download: baseName(item.file.name) + '.pdf' }, icon('down'), lt('PDF\'i indir', 'Download PDF'), el('span', { class: 'size' }, fmtBytes(item.pdf.size))), viewBtn, again, ...keep);
   $('#btnZip').disabled = !items.some(x => x.pdf);
 }
 
 // ---------- 2. Kontrol et ----------
 // PDF sayfaları: ad, kâğıt (ISO A ve ABD boyları, ±2 mm), ölçü, ölçek (yalnız bu araçla üretilen PDF'lerde yazılı)
 const PAPERS = [['A0', 841, 1189], ['A1', 594, 841], ['A2', 420, 594], ['A3', 297, 420], ['A4', 210, 297], ['A5', 148, 210], ['Letter', 215.9, 279.4], ['Legal', 215.9, 355.6], ['Tabloid', 279.4, 431.8]];
-function paperOf(w, h) { const a = Math.min(w, h), b = Math.max(w, h), p = PAPERS.find(([, x, y]) => Math.abs(a - x) <= 2 && Math.abs(b - y) <= 2); return p ? p[0] : 'Özel'; }
+function paperOf(w, h) { const a = Math.min(w, h), b = Math.max(w, h), p = PAPERS.find(([, x, y]) => Math.abs(a - x) <= 2 && Math.abs(b - y) <= 2); return p ? p[0] : lt('Özel', 'Custom'); }
 const roughScale = v => fmtScale(v >= 10 ? Math.round(v) : +v.toFixed(2));
 function pageScale(p) {
   const pc = p.piece; if (!pc) return '—';
-  if (pc.mode === 'Real') return `${fmtScale(pc.scale)} gerçek ölçek`;
-  if (pc.mode === 'Fit') return pc.scale ? `≈ ${roughScale(pc.scale)} sığdırılmış` : 'sığdırılmış';
-  return pc.mode === 'None' ? 'çizim basılmadı' : '—';
+  if (pc.mode === 'Real') return `${fmtScale(pc.scale)} ${lt('gerçek ölçek', 'true scale')}`;
+  if (pc.mode === 'Fit') return pc.scale ? `≈ ${roughScale(pc.scale)} ${lt('sığdırılmış', 'fitted')}` : lt('sığdırılmış', 'fitted');
+  return pc.mode === 'None' ? lt('çizim basılmadı', 'drawing not printed') : '—';
 }
 function pagesSection(pdf) {
   const L = pdf && pdf.pageList; if (!L || !L.length) return null;
   const cnt = new Map(); for (const p of L) { const k = paperOf(p.w, p.h); cnt.set(k, (cnt.get(k) || 0) + 1); }
   const real = L.filter(p => p.piece && p.piece.mode === 'Real'), fit = L.filter(p => p.piece && p.piece.mode === 'Fit');
-  const sc = real.length ? `${[...new Set(real.map(p => fmtScale(p.piece.scale)))].join(', ')} gerçek ölçek${real.length < L.length ? ` (${fmtInt(real.length)} sayfa)` : ''}` : fit.length ? 'sayfaya sığdırılmış' : '';
-  const sum = [`${fmtInt(L.length)} sayfa`, [...cnt].map(([k, v]) => `${fmtInt(v)}× ${k}`).join(', '), sc].filter(Boolean).join(' · ');
-  const tbl = el('table', { class: 'cmp pages' }, el('tr', null, ...['Sayfa', 'Kâğıt', 'Boyut (mm)', 'Ölçek'].map(h => el('th', null, h))),
-    ...L.map(p => el('tr', null, el('td', null, p.label), el('td', null, `${paperOf(p.w, p.h)} ${p.w > p.h + 0.5 ? 'yatay' : p.h > p.w + 0.5 ? 'dikey' : 'kare'}`),
+  const sc = real.length ? `${[...new Set(real.map(p => fmtScale(p.piece.scale)))].join(', ')} ${lt('gerçek ölçek', 'true scale')}${real.length < L.length ? ` (${fmtInt(real.length)} ${lt('sayfa', 'pages')})` : ''}` : fit.length ? lt('sayfaya sığdırılmış', 'fitted to page') : '';
+  const sum = [`${fmtInt(L.length)} ${lt('sayfa', 'pages')}`, [...cnt].map(([k, v]) => `${fmtInt(v)}× ${k}`).join(', '), sc].filter(Boolean).join(' · ');
+  const tbl = el('table', { class: 'cmp pages' }, el('tr', null, ...[lt('Sayfa', 'Page'), lt('Kâğıt', 'Paper'), lt('Boyut (mm)', 'Size (mm)'), lt('Ölçek', 'Scale')].map(h => el('th', null, h))),
+    ...L.map(p => el('tr', null, el('td', null, p.label), el('td', null, `${paperOf(p.w, p.h)} ${p.w > p.h + 0.5 ? lt('yatay', 'landscape') : p.h > p.w + 0.5 ? lt('dikey', 'portrait') : lt('kare', 'square')}`),
       el('td', null, `${fmtInt(Math.round(p.w))} × ${fmtInt(Math.round(p.h))}`), el('td', null, pageScale(p)))));
   const notes = [];
-  if (!L.some(p => p.piece)) notes.push('Bu PDF\'te ölçek bilgisi yok. Ölçek, bu aracın güncel sürümüyle üretilen PDF\'lere yazılır; eski sürümlerin ve başka programların PDF\'lerinde bulunmaz.');
-  if (pdf.pages > L.length) notes.push(`İlk ${fmtInt(L.length)} sayfa gösteriliyor (toplam ${fmtInt(pdf.pages)}).`);
-  return el('section', { class: 'pages-sec' }, el('div', { class: 'sec-h' }, el('h3', null, 'PDF sayfaları'), el('span', null, sum)),
+  if (!L.some(p => p.piece)) notes.push(lt('Bu PDF\'te ölçek bilgisi yok. Ölçek, bu aracın güncel sürümüyle üretilen PDF\'lere yazılır; eski sürümlerin ve başka programların PDF\'lerinde bulunmaz.', 'This PDF has no scale information. The scale is written into PDFs produced by the current version of this tool; PDFs from older versions and other programs do not have it.'));
+  if (pdf.pages > L.length) notes.push(lt(`İlk ${fmtInt(L.length)} sayfa gösteriliyor (toplam ${fmtInt(pdf.pages)}).`, `Showing the first ${fmtInt(L.length)} pages (of ${fmtInt(pdf.pages)}).`));
+  return el('section', { class: 'pages-sec' }, el('div', { class: 'sec-h' }, el('h3', null, lt('PDF sayfaları', 'PDF pages')), el('span', null, sum)),
     el('div', { class: 'scroll tall' }, tbl), notes.length ? el('div', { class: 'note' }, notes.join(' ')) : null);
 }
 let slots = { pdf: null, dxf: [] };
@@ -3845,7 +3932,7 @@ setupDrop($('#checkDrop'), $('#checkInput'), async files => {
     const head = new Uint8Array(await f.slice(0, 1024).arrayBuffer());
     if (String.fromCharCode(...head.subarray(0, 1024)).includes('%PDF')) slots.pdf = f;
     else if (await C.sniffDxf(f)) { slots.dxf.push(f); if (slots.dxf.length > 2) slots.dxf.shift(); }
-    else alert(`“${f.name}” PDF ya da DXF olarak tanınmadı.`);
+    else alert(lt(`“${f.name}” PDF ya da DXF olarak tanınmadı.`, `“${f.name}” was not recognized as a PDF or DXF.`));
   }
   if (slots.pdf && slots.dxf.length > 1) slots.dxf = slots.dxf.slice(-1);
   renderSlots(); runCheck();
@@ -3862,7 +3949,7 @@ function dropCheckGroup() {
   checkGroup = null;
 }
 function renderSlots() {
-  const put = (id, t) => { const e = $(id); e.textContent = t || 'Bırakılmadı'; e.closest('.slot').classList.toggle('filled', !!t); };
+  const put = (id, t) => { const e = $(id); e.textContent = t || lt('Bırakılmadı', 'Not dropped'); e.closest('.slot').classList.toggle('filled', !!t); };
   put('#slotPdf', slots.pdf ? `${slots.pdf.name} · ${fmtBytes(slots.pdf.size)}` : '');
   put('#slotDxf', slots.dxf.length ? slots.dxf.map(f => `${f.name} · ${fmtBytes(f.size)}`).join('  |  ') : '');
 }
@@ -3873,35 +3960,35 @@ async function loadSide(blob, name) {
   if (side.sniff && blob.size <= PREVIEW_LIMIT) {
     try { side.model = await C.loadDxf(blob, side.sniff); side.drawing = C.buildDrawing(side.model); side.summary = C.summarize(side.model, side.drawing); }
     catch (e) { side.err = e.message; }
-  } else if (side.sniff) side.err = 'Önizleme sınırından büyük; görsel karşılaştırma atlandı.';
+  } else if (side.sniff) side.err = lt('Önizleme sınırından büyük; görsel karşılaştırma atlandı.', 'Larger than the preview limit; the visual comparison was skipped.');
   return side;
 }
 async function runCheck() {
   const seq = ++checkSeq, out = $('#checkResult');
   dropCheckGroup();
-  const status = el('div', { class: 'verdict info' }, el('h2', null, 'İnceleniyor…'), el('p', null, 'Dosyalar okunuyor.'));
+  const status = el('div', { class: 'verdict info' }, el('h2', null, lt('İnceleniyor…', 'Checking…')), el('p', null, lt('Dosyalar okunuyor.', 'Reading the files.')));
   out.replaceChildren(status);
   const say = t => { status.querySelector('p').textContent = t; };
   try {
     let A = null, B = null, pdfInfo = null, att = null, recorded = null;
     if (slots.pdf) {
-      say('PDF içindeki ekler aranıyor…');
+      say(lt('PDF içindeki ekler aranıyor…', 'Looking for attachments in the PDF…'));
       pdfInfo = await C.readPdf(slots.pdf);
       const list = pdfInfo.attachments;
       if (!list.length) {
-        out.replaceChildren(...[el('div', { class: 'verdict bad' }, el('h2', null, 'PDF içinde gömülü dosya yok'), el('p', null, pdfInfo.pdfa ? `Belge PDF/A-${pdfInfo.pdfa.part}${pdfInfo.pdfa.conformance} beyan ediyor ama ek içermiyor.` : 'Bu PDF ek dosya içermiyor.')), pagesSection(pdfInfo)].filter(Boolean));
+        out.replaceChildren(...[el('div', { class: 'verdict bad' }, el('h2', null, lt('PDF içinde gömülü dosya yok', 'No embedded file in the PDF')), el('p', null, pdfInfo.pdfa ? lt(`Belge PDF/A-${pdfInfo.pdfa.part}${pdfInfo.pdfa.conformance} beyan ediyor ama ek içermiyor.`, `The document declares PDF/A-${pdfInfo.pdfa.part}${pdfInfo.pdfa.conformance} but has no attachment.`) : lt('Bu PDF ek dosya içermiyor.', 'This PDF has no attached files.'))), pagesSection(pdfInfo)].filter(Boolean));
         return;
       }
       att = list.find(a => /\.dxf$/i.test(a.name) || /dxf/i.test(a.mime)) || list[0];
-      say(`“${att.name}” çıkarılıyor…`);
+      say(lt(`“${att.name}” çıkarılıyor…`, `Extracting “${att.name}”…`));
       const ex = await C.extractAttachment(pdfInfo, att);
       const m = (att.desc || '').match(/SHA-256:\s*([0-9a-f]{64})/i); recorded = m ? m[1].toLowerCase() : null;
-      B = await loadSide(ex.blob, att.name); B.sha256 = ex.sha256; B.label = 'PDF\'ten çıkan DXF';
-      if (slots.dxf[0]) { say('Orijinal DXF okunuyor…'); A = await loadSide(slots.dxf[0], slots.dxf[0].name); A.sha256 = await C.hashBlob(slots.dxf[0]); A.label = 'Orijinal DXF'; }
+      B = await loadSide(ex.blob, att.name); B.sha256 = ex.sha256; B.label = lt('PDF\'ten çıkan DXF', 'DXF from the PDF');
+      if (slots.dxf[0]) { say(lt('Orijinal DXF okunuyor…', 'Reading the original DXF…')); A = await loadSide(slots.dxf[0], slots.dxf[0].name); A.sha256 = await C.hashBlob(slots.dxf[0]); A.label = lt('Orijinal DXF', 'Original DXF'); }
     } else if (slots.dxf.length === 2) {
-      say('DXF dosyaları okunuyor…');
-      A = await loadSide(slots.dxf[0], slots.dxf[0].name); A.sha256 = await C.hashBlob(slots.dxf[0]); A.label = '1. DXF';
-      B = await loadSide(slots.dxf[1], slots.dxf[1].name); B.sha256 = await C.hashBlob(slots.dxf[1]); B.label = '2. DXF';
+      say(lt('DXF dosyaları okunuyor…', 'Reading the DXF files…'));
+      A = await loadSide(slots.dxf[0], slots.dxf[0].name); A.sha256 = await C.hashBlob(slots.dxf[0]); A.label = lt('1. DXF', 'DXF 1');
+      B = await loadSide(slots.dxf[1], slots.dxf[1].name); B.sha256 = await C.hashBlob(slots.dxf[1]); B.label = lt('2. DXF', 'DXF 2');
     } else if (slots.dxf.length === 1) {
       A = await loadSide(slots.dxf[0], slots.dxf[0].name); A.sha256 = await C.hashBlob(slots.dxf[0]); A.label = 'DXF';
     }
@@ -3909,28 +3996,28 @@ async function runCheck() {
     renderCheck(out, { A, B, pdfInfo, att, recorded });
   } catch (e) {
     console.error(e);
-    if (seq === checkSeq) out.replaceChildren(el('div', { class: 'verdict bad' }, el('h2', null, 'Kontrol yapılamadı'), el('p', null, e.message || String(e))));
+    if (seq === checkSeq) out.replaceChildren(el('div', { class: 'verdict bad' }, el('h2', null, lt('Kontrol yapılamadı', 'The check could not be done')), el('p', null, e.message || String(e))));
   }
 }
 async function renderCheck(out, { A, B, pdfInfo, att, recorded }) {
   const nodes = [];
-  const pdfaTxt = pdfInfo ? (pdfInfo.pdfa ? `PDF/A-${pdfInfo.pdfa.part}${pdfInfo.pdfa.conformance} beyanı var (XMP üst verisi).` : 'PDF/A beyanı bulunamadı.') : '';
+  const pdfaTxt = pdfInfo ? (pdfInfo.pdfa ? lt(`PDF/A-${pdfInfo.pdfa.part}${pdfInfo.pdfa.conformance} beyanı var (XMP üst verisi).`, `The document declares PDF/A-${pdfInfo.pdfa.part}${pdfInfo.pdfa.conformance} (XMP metadata).`) : lt('PDF/A beyanı bulunamadı.', 'No PDF/A declaration was found.')) : '';
   let diffAt = null;
   if (A && B) {
     const same = A.sha256 === B.sha256 && A.size === B.size;
     if (!same) diffAt = await C.firstDiff(A.blob, B.blob);
-    const what = pdfInfo ? 'PDF\'in içindeki DXF, orijinal dosyayla' : 'İki DXF dosyası';
+    const what = pdfInfo ? lt('PDF\'in içindeki DXF, orijinal dosyayla', 'The DXF inside the PDF and the original file are') : lt('İki DXF dosyası', 'The two DXF files are');
     nodes.push(same
-      ? el('div', { class: 'verdict ok' }, el('h2', null, 'FARK YOK'), el('p', null, `${what} bayt bayt aynı. Boyut (${fmtInt(A.size)} bayt) ve SHA-256 özeti birebir eşleşiyor. ${pdfaTxt}`))
-      : el('div', { class: 'verdict bad' }, el('h2', null, 'FARK VAR'), el('p', null, `${what} aynı değil. ${diffAt >= 0 ? `İlk farklı bayt: ${fmtInt(diffAt)}. konum. ` : ''}Boyutlar: ${fmtInt(A.size)} / ${fmtInt(B.size)} bayt. ${pdfaTxt}`)));
+      ? el('div', { class: 'verdict ok' }, el('h2', null, lt('FARK YOK', 'NO DIFFERENCE')), el('p', null, lt(`${what} bayt bayt aynı. Boyut (${fmtInt(A.size)} bayt) ve SHA-256 özeti birebir eşleşiyor. ${pdfaTxt}`, `${what} byte-for-byte identical. The size (${fmtInt(A.size)} bytes) and the SHA-256 digest match exactly. ${pdfaTxt}`)))
+      : el('div', { class: 'verdict bad' }, el('h2', null, lt('FARK VAR', 'DIFFERENT')), el('p', null, lt(`${what} aynı değil. ${diffAt >= 0 ? `İlk farklı bayt: ${fmtInt(diffAt)}. konum. ` : ''}Boyutlar: ${fmtInt(A.size)} / ${fmtInt(B.size)} bayt. ${pdfaTxt}`, `${what} not identical. ${diffAt >= 0 ? `First differing byte: position ${fmtInt(diffAt)}. ` : ''}Sizes: ${fmtInt(A.size)} / ${fmtInt(B.size)} bytes. ${pdfaTxt}`))));
   } else if (B) {
     const ok = recorded && recorded === B.sha256;
     nodes.push(recorded
-      ? el('div', { class: ok ? 'verdict ok' : 'verdict bad' }, el('h2', null, ok ? 'PDF içindeki DXF sağlam' : 'PDF içindeki DXF kayıtla uyuşmuyor'),
-          el('p', null, ok ? `Çıkarılan dosyanın SHA-256 özeti PDF'e yazılmış kayıtla birebir aynı. ${pdfaTxt} Orijinal DXF'i de bırakırsanız onunla da karşılaştırılır.` : `PDF'teki kayıt: ${recorded}, çıkan dosya: ${B.sha256}. ${pdfaTxt}`))
-      : el('div', { class: 'verdict info' }, el('h2', null, 'DXF çıkarıldı'), el('p', null, `PDF'te özet kaydı bulunamadı; doğrulamak için orijinal DXF'i de bırakın. ${pdfaTxt}`)));
+      ? el('div', { class: ok ? 'verdict ok' : 'verdict bad' }, el('h2', null, ok ? lt('PDF içindeki DXF sağlam', 'The DXF inside the PDF is intact') : lt('PDF içindeki DXF kayıtla uyuşmuyor', 'The DXF inside the PDF does not match the record')),
+          el('p', null, ok ? lt(`Çıkarılan dosyanın SHA-256 özeti PDF'e yazılmış kayıtla birebir aynı. ${pdfaTxt} Orijinal DXF'i de bırakırsanız onunla da karşılaştırılır.`, `The SHA-256 digest of the extracted file exactly matches the record written in the PDF. ${pdfaTxt} If you also drop the original DXF, it is compared with that too.`) : lt(`PDF'teki kayıt: ${recorded}, çıkan dosya: ${B.sha256}. ${pdfaTxt}`, `Record in the PDF: ${recorded}, extracted file: ${B.sha256}. ${pdfaTxt}`)))
+      : el('div', { class: 'verdict info' }, el('h2', null, lt('DXF çıkarıldı', 'DXF extracted')), el('p', null, lt(`PDF'te özet kaydı bulunamadı; doğrulamak için orijinal DXF'i de bırakın. ${pdfaTxt}`, `No digest record was found in the PDF; drop the original DXF too to verify it. ${pdfaTxt}`))));
   } else if (A) {
-    nodes.push(el('div', { class: 'verdict info' }, el('h2', null, 'Karşılaştırma için ikinci dosya gerekli'), el('p', null, 'Bu DXF\'i içeren PDF\'i ya da karşılaştırılacak ikinci DXF\'i bırakın.')));
+    nodes.push(el('div', { class: 'verdict info' }, el('h2', null, lt('Karşılaştırma için ikinci dosya gerekli', 'A second file is needed for comparison')), el('p', null, lt('Bu DXF\'i içeren PDF\'i ya da karşılaştırılacak ikinci DXF\'i bırakın.', 'Drop the PDF that contains this DXF, or a second DXF to compare with.'))));
   }
   // Ayrıntı tablosu
   const sides = [A, B].filter(Boolean);
@@ -3941,15 +4028,15 @@ async function renderCheck(out, { A, B, pdfInfo, att, recorded }) {
   const typeCounts = s => s.summary ? s.summary.counts.slice(0, 8).map(([t, n]) => `${t} ${fmtInt(n)}`).join(', ') : (s.err || '—');
   const tbl = el('table', { class: 'cmp' },
     el('tr', null, el('th', null, ''), ...sides.map(s => el('th', null, s.label))),
-    row('Dosya adı', s => s.name),
-    row('Boyut', s => `${fmtInt(s.size)} bayt`),
+    row(lt('Dosya adı', 'File name'), s => s.name),
+    row(lt('Boyut', 'Size'), s => `${fmtInt(s.size)} ${lt('bayt', 'bytes')}`),
     row('SHA-256', s => s.sha256 || '—', true),
-    row('Tür / sürüm', s => s.sniff ? `${s.sniff.kind === 'binary' ? 'Binary' : 'ASCII'} · ${C.versionLabel(s.sniff.version)}` : 'DXF değil'),
-    row('Nesne sayısı', s => s.summary ? fmtInt(s.summary.total) : '—'),
-    row('Nesne türleri', typeCounts),
-    row('Katman / blok', s => s.summary ? `${fmtInt(s.summary.layers)} / ${fmtInt(s.summary.blocks)}` : '—'));
+    row(lt('Tür / sürüm', 'Type / version'), s => s.sniff ? `${s.sniff.kind === 'binary' ? 'Binary' : 'ASCII'} · ${C.versionLabel(s.sniff.version)}` : lt('DXF değil', 'Not a DXF')),
+    row(lt('Nesne sayısı', 'Object count'), s => s.summary ? fmtInt(s.summary.total) : '—'),
+    row(lt('Nesne türleri', 'Object types'), typeCounts),
+    row(lt('Katman / blok', 'Layers / blocks'), s => s.summary ? `${fmtInt(s.summary.layers)} / ${fmtInt(s.summary.blocks)}` : '—'));
   if (pdfInfo && att) {
-    tbl.append(el('tr', null, el('th', null, 'PDF içindeki ek'), el('td', { colspan: sides.length }, `${att.name} · ilişki: ${att.rel || '—'} · tür: ${att.mime || '—'} · sıkıştırma: ${att.filters.join(', ') || 'yok'} · PDF'te kayıtlı boyut: ${att.declaredSize != null ? fmtInt(att.declaredSize) + ' bayt' : '—'}` + (pdfInfo.attachments.length > 1 ? ` · (PDF'te toplam ${pdfInfo.attachments.length} ek var)` : ''))));
+    tbl.append(el('tr', null, el('th', null, lt('PDF içindeki ek', 'Attachment in the PDF')), el('td', { colspan: sides.length }, lt(`${att.name} · ilişki: ${att.rel || '—'} · tür: ${att.mime || '—'} · sıkıştırma: ${att.filters.join(', ') || 'yok'} · PDF'te kayıtlı boyut: ${att.declaredSize != null ? fmtInt(att.declaredSize) + ' bayt' : '—'}`, `${att.name} · relationship: ${att.rel || '—'} · type: ${att.mime || '—'} · compression: ${att.filters.join(', ') || 'none'} · size recorded in the PDF: ${att.declaredSize != null ? fmtInt(att.declaredSize) + ' bytes' : '—'}`) + (pdfInfo.attachments.length > 1 ? lt(` · (PDF'te toplam ${pdfInfo.attachments.length} ek var)`, ` · (${pdfInfo.attachments.length} attachments in the PDF in total)`) : ''))));
   }
   nodes.push(el('div', { class: 'scroll' }, tbl));
   const ps = pagesSection(pdfInfo); if (ps) nodes.push(ps);
@@ -3959,30 +4046,30 @@ async function renderCheck(out, { A, B, pdfInfo, att, recorded }) {
     dropCheckGroup();
     const grp = checkGroup = new ViewGroup(); const box = el('div', { class: 'views3' });
     const legend = el('div', { class: 'legend' });
-    for (const s of sides) { const w = el('div', { class: 'viewer' }); box.append(w); const v = grp.add(new DrawingViewer(w, s.label)); v.d = s.drawing || null; if (!s.drawing) v.msg(s.err || 'Önizleme yok'); }
+    for (const s of sides) { const w = el('div', { class: 'viewer' }); box.append(w); const v = grp.add(new DrawingViewer(w, s.label)); v.d = s.drawing || null; if (!s.drawing) v.msg(s.err || lt('Önizleme yok', 'No preview')); }
     if (sides.length === 2 && drawable.length === 2) {
       const w = el('div', { class: 'viewer' }); box.append(w);
-      const dv = grp.add(new DiffViewer(w, 'Fark haritası', st => {
+      const dv = grp.add(new DiffViewer(w, lt('Fark haritası', 'Difference map'), st => {
         const total = st.onlyA + st.onlyB;
-        legend.replaceChildren('Fark haritası (görünen alan için, birlikte yakınlaşır):',
-          el('i', { style: 'background:#96999e' }), 'iki dosyada da var',
-          el('i', { style: 'background:#3b82f6' }), `yalnız ${sides[0].label} (${fmtInt(st.onlyA)} piksel)`,
-          el('i', { style: 'background:#ef4444' }), `yalnız ${sides[1].label} (${fmtInt(st.onlyB)} piksel)`,
-          ' · ', total === 0 ? 'Görsel fark yok.' : `Toplam ${fmtInt(total)} farklı piksel.`);
+        legend.replaceChildren(lt('Fark haritası (görünen alan için, birlikte yakınlaşır):', 'Difference map (for the visible area, zooms together):'),
+          el('i', { style: 'background:#96999e' }), lt('iki dosyada da var', 'in both files'),
+          el('i', { style: 'background:#3b82f6' }), lt(`yalnız ${sides[0].label} (${fmtInt(st.onlyA)} piksel)`, `only ${sides[0].label} (${fmtInt(st.onlyA)} pixels)`),
+          el('i', { style: 'background:#ef4444' }), lt(`yalnız ${sides[1].label} (${fmtInt(st.onlyB)} piksel)`, `only ${sides[1].label} (${fmtInt(st.onlyB)} pixels)`),
+          ' · ', total === 0 ? lt('Görsel fark yok.', 'No visual difference.') : lt(`Toplam ${fmtInt(total)} farklı piksel.`, `${fmtInt(total)} differing pixels in total.`));
       }));
       dv.set(sides[0].drawing, sides[1].drawing);
     }
     box.classList.add('n' + box.children.length); // tek ya da iki görünüm de tüm genişliği kullanır
-    nodes.push(box, legend, el('div', { class: 'note' }, 'Fare tekerleğiyle yakınlaşın, sürükleyerek kaydırın, çift tıklayarak sığdırın. Görünümler birbirine bağlıdır.'));
+    nodes.push(box, legend, el('div', { class: 'note' }, lt('Fare tekerleğiyle yakınlaşın, sürükleyerek kaydırın, çift tıklayarak sığdırın. Görünümler birbirine bağlıdır.', 'Zoom with the mouse wheel, drag to pan, double-click to fit. The views are linked.')));
     setTimeout(() => grp.fit(), 0);
   }
   if (slots.pdf) {
     const url = checkUrl(slots.pdf);
     const box = el('div', { class: 'card pdfview hidden' }, el('iframe', { src: url, title: 'PDF' }));
     const acts = el('div', { class: 'actions check-acts' });
-    if (B) acts.append(el('a', { class: 'btn primary', href: checkUrl(B.blob), download: B.name }, 'Çıkarılan DXF\'i indir'));
-    const vb = el('button', { class: 'btn' }, 'PDF\'i görüntüle');
-    vb.addEventListener('click', () => { const open = box.classList.toggle('hidden') === false; vb.textContent = open ? 'Görüntüyü kapat' : 'PDF\'i görüntüle'; });
+    if (B) acts.append(el('a', { class: 'btn primary', href: checkUrl(B.blob), download: B.name }, lt('Çıkarılan DXF\'i indir', 'Download the extracted DXF')));
+    const vb = el('button', { class: 'btn' }, lt('PDF\'i görüntüle', 'View the PDF'));
+    vb.addEventListener('click', () => { const open = box.classList.toggle('hidden') === false; vb.textContent = open ? lt('Görüntüyü kapat', 'Close the view') : lt('PDF\'i görüntüle', 'View the PDF'); });
     acts.append(vb);
     nodes.push(acts, box);
   }

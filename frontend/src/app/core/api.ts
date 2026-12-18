@@ -16,12 +16,14 @@ import {
   ProjectFile,
   UploadResult,
 } from './models';
+import { Lang, lang } from './i18n';
 
 /** DXF Görüntüleyici REST API istemcisi. Tüm çağrılar Promise döner; bileşenler sonucu signal'lara yazar. */
 @Injectable({ providedIn: 'root' })
 export class Api {
   private readonly http = inject(HttpClient);
-  private disciplineCache?: Promise<Discipline[]>;
+  /** Disiplin adları dile göre değişir; her dil için bir kez alınır. */
+  private readonly disciplineCache = new Map<Lang, Promise<Discipline[]>>();
 
   private get<T>(
     url: string,
@@ -44,11 +46,16 @@ export class Api {
 
   /** Disiplinler (dosya adı önekleri ve adları); bir kez alınır. */
   disciplines(): Promise<Discipline[]> {
-    this.disciplineCache ??= this.get<Discipline[]>('/api/disciplines').catch((e) => {
-      this.disciplineCache = undefined;
-      throw e;
-    });
-    return this.disciplineCache;
+    const l = lang();
+    let cached = this.disciplineCache.get(l);
+    if (!cached) {
+      cached = this.get<Discipline[]>('/api/disciplines').catch((e) => {
+        this.disciplineCache.delete(l);
+        throw e;
+      });
+      this.disciplineCache.set(l, cached);
+    }
+    return cached;
   }
 
   // Projeler

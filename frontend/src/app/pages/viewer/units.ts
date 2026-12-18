@@ -1,13 +1,15 @@
-/** Sayının Türkçe gösterimi, en çok `digits` ondalıkla. */
-export const numberText = (n: number, digits = 2) =>
-  n.toLocaleString('tr-TR', { maximumFractionDigits: digits });
+import { locale, t } from '../../core/i18n';
 
-/** Sayının Türkçe gösterimi (adetler: binlik ayraçlı). */
-export const formatNumber = (n: number) => n.toLocaleString('tr-TR');
+/** Sayının seçili dildeki gösterimi, en çok `digits` ondalıkla. */
+export const numberText = (n: number, digits = 2) =>
+  n.toLocaleString(locale(), { maximumFractionDigits: digits });
+
+/** Sayının seçili dildeki gösterimi (adetler: binlik ayraçlı). */
+export const formatNumber = (n: number) => n.toLocaleString(locale());
 
 /** Çizim biriminin adı (DXF $INSUNITS: 4 mm, 5 cm, 6 m); birim verilmemişse metre, tanınmayan birimde "birim". */
 export const unitLabel = (unit: number | null | undefined) =>
-  ({ 4: 'mm', 5: 'cm', 6: 'm' })[unit ?? 6] ?? 'birim';
+  ({ 4: 'mm', 5: 'cm', 6: 'm' })[unit ?? 6] ?? t('unit');
 
 /** Uzunluk, çizim biriminde. */
 export const lengthInUnit = (n: number, unit: number | null | undefined) =>

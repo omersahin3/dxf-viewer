@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
@@ -21,8 +22,16 @@ namespace DxfViewer.Api.Hosting;
 /// </summary>
 public static class Desktop
 {
+    /// <summary>
+    /// Windows Türkçe mi (görüntüleme dili ya da bölge biçimi): ileti kutularının dili ve arayüzün ilk açılıştaki dili
+    /// buna göre seçilir; arayüzde dil sonradan değiştirilebilir.
+    /// </summary>
+    private static readonly bool Turkish =
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "tr"
+        || CultureInfo.CurrentCulture.TwoLetterISOLanguageName == "tr";
+
     /// <summary>Pencere, ileti ve günlük yazılarındaki uygulama adı.</summary>
-    public const string DisplayName = "DXF Görüntüleyici";
+    public static string DisplayName => Turkish ? "DXF Görüntüleyici" : "DXF Viewer";
 
     /// <summary>Veri klasörü, günlük dosyası, tek örnek kilidi ve sağlık yanıtında kullanılan teknik ad.</summary>
     public const string TechnicalName = "dxf-viewer";
@@ -71,7 +80,10 @@ public static class Desktop
         {
             Console.Error.WriteLine(e.ExceptionObject);
             Show(
-                $"{DisplayName} beklenmedik bir hatayla kapandı:\n\n{(e.ExceptionObject as Exception)?.Message}\n\nAyrıntılar: {LogFile}",
+                Of(
+                    $"{DisplayName} beklenmedik bir hatayla kapandı:\n\n{(e.ExceptionObject as Exception)?.Message}\n\nAyrıntılar: {LogFile}",
+                    $"{DisplayName} closed because of an unexpected error:\n\n{(e.ExceptionObject as Exception)?.Message}\n\nDetails: {LogFile}"
+                ),
                 error: true
             );
         };
@@ -115,8 +127,12 @@ public static class Desktop
                 return true;
             }
             Show(
-                $"{address} adresindeki port başka bir program tarafından kullanılıyor.\n\n"
-                    + $"{SettingsFile} dosyasına {{ \"Urls\": \"http://localhost:5181\" }} yazıp yeniden deneyin.",
+                Of(
+                    $"{address} adresindeki port başka bir program tarafından kullanılıyor.\n\n"
+                        + $"{SettingsFile} dosyasına {{ \"Urls\": \"http://localhost:5181\" }} yazıp yeniden deneyin.",
+                    $"The port at {address} is used by another program.\n\n"
+                        + $"Write {{ \"Urls\": \"http://localhost:5181\" }} into {SettingsFile} and try again."
+                ),
                 error: true
             );
             return true;
@@ -132,7 +148,13 @@ public static class Desktop
             }
             await Task.Delay(500);
         }
-        Show($"Açık olan {DisplayName} yanıt vermiyor. Ayrıntılar: {LogFile}", error: true);
+        Show(
+            Of(
+                $"Açık olan {DisplayName} yanıt vermiyor. Ayrıntılar: {LogFile}",
+                $"The {DisplayName} that is already open is not responding. Details: {LogFile}"
+            ),
+            error: true
+        );
         return true;
     }
 
@@ -292,7 +314,8 @@ public static class Desktop
         try
         {
             var start = new ProcessStartInfo(browser ?? address) { UseShellExecute = browser is null };
-            // --lang=tr: tarayıcı arayüzü Türkçe olur ve Türkçe sayfa için "çevir" önerisi çıkmaz.
+            // Windows Türkçeyse --lang=tr: tarayıcı arayüzü Türkçe olur ve arayüz ilk açılışta Türkçe gelir (dil seçilmemişse
+            // tarayıcının dilini alır). Öteki dillerde tarayıcı Windows'un dilinde açılır, arayüz İngilizce gelir.
             if (browser is not null)
             {
                 foreach (
@@ -300,7 +323,6 @@ public static class Desktop
                     {
                         $"--app={address}",
                         $"--user-data-dir={profile}",
-                        "--lang=tr",
                         "--no-first-run",
                         "--no-default-browser-check",
                         "--start-maximized",
@@ -308,6 +330,11 @@ public static class Desktop
                 )
                 {
                     start.ArgumentList.Add(arg);
+                }
+
+                if (Turkish)
+                {
+                    start.ArgumentList.Add("--lang=tr");
                 }
             }
 
@@ -340,7 +367,12 @@ public static class Desktop
             }
             if (browser is null)
             {
-                Show($"{DisplayName} çalışıyor: {address}\n\nKapatmak için Tamam'a basın.");
+                Show(
+                    Of(
+                        $"{DisplayName} çalışıyor: {address}\n\nKapatmak için Tamam'a basın.",
+                        $"{DisplayName} is running: {address}\n\nPress OK to close it."
+                    )
+                );
             }
             else
             {
@@ -355,7 +387,7 @@ public static class Desktop
         })
         {
             IsBackground = true,
-            Name = DisplayName + " penceresi",
+            Name = TechnicalName + "-window",
         }.Start();
     }
 
@@ -418,6 +450,8 @@ public static class Desktop
 
     [DllImport("user32.dll", EntryPoint = "MessageBoxW", CharSet = CharSet.Unicode)]
     private static extern int MessageBox(nint owner, string text, string caption, uint type);
+
+    private static string Of(string tr, string en) => Turkish ? tr : en;
 
     private static void Show(string text, bool error = false)
     {

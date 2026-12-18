@@ -5,15 +5,15 @@ public static class Disciplines
 {
     public const string Other = "DIG";
 
-    public static readonly IReadOnlyList<(string Code, string Name)> All =
+    public static readonly IReadOnlyList<Discipline> All =
     [
-        ("MIM", "Mimari Proje"),
-        ("VAZ", "Vaziyet Planı"),
-        ("STA", "Statik Proje"),
-        ("ELK", "Elektrik Projesi"),
-        ("MEK", "Mekanik Tesisat Projesi"),
-        ("APL", "Aplikasyon Krokisi"),
-        (Other, "Diğer"),
+        new("MIM", "Mimari Proje", "Architectural"),
+        new("VAZ", "Vaziyet Planı", "Site plan"),
+        new("STA", "Statik Proje", "Structural"),
+        new("ELK", "Elektrik Projesi", "Electrical"),
+        new("MEK", "Mekanik Tesisat Projesi", "Mechanical"),
+        new("APL", "Aplikasyon Krokisi", "Setting-out plan"),
+        new(Other, "Diğer", "Other"),
     ];
 
     public static string FromFileName(string fileName)
@@ -21,4 +21,10 @@ public static class Disciplines
         var prefix = Path.GetFileNameWithoutExtension(fileName).Split(['-', '_', ' ', '.'], 2)[0].ToUpperInvariant();
         return All.Any(d => d.Code == prefix) ? prefix : Other;
     }
+}
+
+/// <summary>Disiplin: dosya adı öneki ve okunur adı (isteğin dilinde).</summary>
+public sealed record Discipline(string Code, string NameTr, string NameEn)
+{
+    public string Name => UiText.Of(NameTr, NameEn);
 }

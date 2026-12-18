@@ -24,11 +24,13 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
   OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -36,6 +38,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { Api, download } from '../../core/api';
 import { LocalNumberPipe, LocalDatePipe, sheetKey } from '../../core/format';
+import { lang, t } from '../../core/i18n';
 import { MessageService } from '../../core/messages';
 import { TRUE_COLOR, prefersDark, screenColor } from './colors';
 import { changeSwatch, comparisonTitle, diffColors } from './diff';
@@ -58,17 +61,18 @@ import { Linetypes, lineweightPixels } from './linetypes';
 import {
   MARKUP_COLORS,
   MARKUP_ICONS,
-  MARKUP_LABELS,
   MARKUP_TOOLS,
   TWO_POINT_KINDS,
   drawMarkupShape,
   geometryBounds,
   markupGeometry,
+  markupLabel,
 } from './markup-shapes';
 import { noteColor, noteVersion, saveErrorText } from './notes';
 import { BatchOptions, RenderView, drawBatched } from './renderer';
-import { SNAP_KINDS, SNAP_LABELS, SnapKind, SnapPoint, SnapSource, findSnap } from './snap';
+import { SNAP_KINDS, SnapKind, SnapPoint, SnapSource, findSnap, snapLabel } from './snap';
 import { addShxFonts } from './text';
+import { tv } from './texts';
 import { ChangeKind, Point, Tool, View } from './types';
 import {
   areaInUnit,
@@ -228,11 +232,16 @@ export class Viewer implements OnInit {
   });
   private pickSeq = 0;
   protected readonly fullscreen = signal(false);
+  protected readonly t = tv;
+  protected readonly tc = t;
+  /** Düzen sekmesinin adı: adsız kağıt alanına çözümleyicinin verdiği ad seçili dilde gösterilir. */
+  protected layoutName(name: string) {
+    return name === 'Kağıt alanı' ? tv('paperSpace') : name;
+  }
   protected readonly noteDraft = signal<{ world: Point; screen: Point } | null>(null);
   protected noteText = '';
 
   // ---- İşaretleme (REQ-M05-28…31): not eklenir, açıklama yazılır, not kapatılır ya da yeniden açılır.
-  protected readonly markupLabels = MARKUP_LABELS;
   protected readonly markupIcons = MARKUP_ICONS;
   protected readonly markupKind = signal<MarkupKind>('pin');
   protected readonly markupColor = signal(MARKUP_COLORS[0]);
@@ -307,7 +316,7 @@ export class Viewer implements OnInit {
     parts.push(l.entities.slice(from));
     return parts;
   });
-  protected readonly paperUnit = computed(() => (this.layout()?.inches ? 'inç' : 'mm'));
+  protected readonly paperUnit = computed(() => (this.layout()?.inches ? tv('inch') : 'mm'));
   /** Düzende imlecin altındaki pencerenin gösterdiği model noktası. */
   protected readonly cursorModel = computed(() => {
     const p = this.cursor();
@@ -478,6 +487,22 @@ export class Viewer implements OnInit {
     } catch {
       /* bozuk kayıt: varsayılanlar */
     }
+    // Dil değişince disiplin adları yeniden alınır, çizimdeki ölçü ve not etiketleri yeniden çizilir.
+    let firstRun = true;
+    effect(() => {
+      lang();
+      if (firstRun) {
+        firstRun = false;
+        return;
+      }
+      untracked(() => {
+        this.api
+          .disciplines()
+          .then((l) => this.typeNames.set(new Map(l.map((d) => [d.code, d.name]))))
+          .catch(() => undefined);
+        this.draw();
+      });
+    });
     inject(DestroyRef).onDestroy(() => {
       if (this.pdfObjectUrl) URL.revokeObjectURL(this.pdfObjectUrl);
       this.observer?.disconnect();
@@ -496,9 +521,9 @@ export class Viewer implements OnInit {
         this.api.disciplines().catch(() => []),
       ]);
       this.allFiles.set(files);
-      this.typeNames.set(new Map(disciplines.map((t) => [t.code, t.name])));
+      this.typeNames.set(new Map(disciplines.map((d) => [d.code, d.name])));
       const d = files.find((x) => x.id === fileId);
-      if (!d) throw new Error('Dosya bulunamadı.');
+      if (!d) throw new Error(tv('fileNotFound'));
       this.file.set(d);
       const key = sheetKey(d.fileName);
       this.versions.set(
@@ -746,7 +771,7 @@ export class Viewer implements OnInit {
     if (!vp) return this.paperLengthText(n);
     return short
       ? this.lengthText(n / vp.scale)
-      : `${this.lengthText(n / vp.scale)} (kağıtta ${this.paperLengthText(n)})`;
+      : `${this.lengthText(n / vp.scale)} (${tv('onPaper', { value: this.paperLengthText(n) })})`;
   }
 
   /** Alan ölçümünün alanı: düzende kağıtta, köşeler aynı penceredeyse modeldeki karşılığıyla. */
@@ -754,7 +779,7 @@ export class Viewer implements OnInit {
     if (!this.inLayout()) return this.areaText(m.area, short);
     if (!m.scale) return this.paperAreaText(m.area);
     const model = this.areaText(m.area / m.scale ** 2, short);
-    return short ? model : `${model} (kağıtta ${this.paperAreaText(m.area)})`;
+    return short ? model : `${model} (${tv('onPaper', { value: this.paperAreaText(m.area) })})`;
   }
 
   /** Alan ölçümünün çevresi: düzende kağıtta, köşeler aynı penceredeyse model biriminde. */
@@ -1195,7 +1220,7 @@ export class Viewer implements OnInit {
     ctx.strokeStyle = this.dark ? '#facc15' : '#d97706';
     ctx.lineWidth = 2;
     shape();
-    const label = SNAP_LABELS[s.kind];
+    const label = snapLabel(s.kind);
     ctx.font = '600 11px system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -1619,15 +1644,18 @@ export class Viewer implements OnInit {
   }
 
   /** Disiplin çizimi açık projeyle aynı koordinat sisteminde mi: sınırlar kesişmeli, birimler aynı olmalı. */
-  private alignmentWarning(other: DxfData): string | undefined {
+  private alignmentWarning(other: DxfData): (() => string) | undefined {
     const main = this.dxf();
     const a = main?.bounds,
       b = other.bounds;
-    const units: Record<number, string> = { 1: 'inç', 4: 'mm', 5: 'cm', 6: 'm' };
-    if (main?.unit != null && other.unit != null && main.unit !== other.unit)
-      return `Çizim birimi farklı (${units[other.unit] ?? other.unit}; açık proje ${units[main.unit] ?? main.unit}); çizimler üst üste oturmayabilir.`;
+    const unit = (u: number) =>
+      u === 1 ? tv('inch') : ({ 4: 'mm', 5: 'cm', 6: 'm' }[u] ?? String(u));
+    if (main?.unit != null && other.unit != null && main.unit !== other.unit) {
+      const params = { unit: unit(other.unit), main: unit(main.unit) };
+      return () => tv('unitMismatch', params);
+    }
     if (a && b && (b.minX > a.maxX || b.maxX < a.minX || b.minY > a.maxY || b.maxY < a.minY))
-      return 'Çizim açık projeyle aynı yerde değil; koordinat sistemi ya da orijin farklı olabilir.';
+      return () => tv('positionMismatch');
     return undefined;
   }
 
@@ -1829,7 +1857,7 @@ export class Viewer implements OnInit {
         hiddenLayers: [...this.hiddenLayers()],
       });
       if (!r) {
-        this.message.error('Tıklanan yerde vurgulanacak nesne yok.');
+        this.message.error(tv('nothingToHighlight'));
         return;
       }
       const [x, y] = r.entity.points[0];
@@ -1973,7 +2001,7 @@ export class Viewer implements OnInit {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await this.layoutRef()?.nativeElement.requestFullscreen();
     } catch {
-      this.message.error('Tarayıcı tam ekrana geçmeye izin vermedi.');
+      this.message.error(tv('fullscreenDenied'));
     }
   }
 
@@ -2093,9 +2121,9 @@ export class Viewer implements OnInit {
 
   protected notePlaceholder() {
     const kind = this.draft()?.kind ?? 'pin';
-    if (kind === 'pin') return 'Not yazın…';
-    if (kind === 'text') return 'Çizime yazılacak metin…';
-    return `${MARKUP_LABELS[kind]} için not (isteğe bağlı)…`;
+    if (kind === 'pin') return tv('notePlaceholder');
+    if (kind === 'text') return tv('textPlaceholder');
+    return tv('optionalNotePlaceholder', { label: markupLabel(kind) });
   }
 
   /** İşaretlemeyi ve notunu kaydeder (EPYS-0018); orijinal dosya değişmez. */
@@ -2137,7 +2165,7 @@ export class Viewer implements OnInit {
       this.noteDraft.set(null);
       this.draft.set(null);
       this.noteText = '';
-      this.message.success(`${MARKUP_LABELS[kind]} eklendi.`);
+      this.message.success(tv('markupAdded', { label: markupLabel(kind) }));
       this.draw();
     } catch (e) {
       this.message.error(saveErrorText(e));

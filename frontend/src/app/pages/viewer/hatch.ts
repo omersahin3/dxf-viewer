@@ -1,6 +1,7 @@
 import { DxfEntity, DxfGradient, DxfHatchLine } from '../../core/models';
 import { TRUE_COLOR } from './colors';
 import { dashArray } from './linetypes';
+import { Lang } from '../../core/i18n';
 
 /** Desen iki çizgisi arasında ekranda bundan az piksel kalırsa çizgiler yerine alan yarı saydam doldurulur. */
 export const MIN_HATCH_SPACING_PX = 3;
@@ -123,16 +124,16 @@ export function ringPath(
 }
 
 /** Degrade türlerinin adları (AutoCAD'in Degrade sekmesindeki dokuz degrade). */
-export const GRADIENT_NAMES: Record<string, string> = {
-  LINEAR: 'Doğrusal',
-  CYLINDER: 'Silindir',
-  INVCYLINDER: 'Ters silindir',
-  SPHERICAL: 'Küre',
-  INVSPHERICAL: 'Ters küre',
-  HEMISPHERICAL: 'Yarım küre',
-  INVHEMISPHERICAL: 'Ters yarım küre',
-  CURVED: 'Eğri',
-  INVCURVED: 'Ters eğri',
+export const GRADIENT_NAMES: Record<string, Record<Lang, string>> = {
+  LINEAR: { tr: 'Doğrusal', en: 'Linear' },
+  CYLINDER: { tr: 'Silindir', en: 'Cylinder' },
+  INVCYLINDER: { tr: 'Ters silindir', en: 'Inverted cylinder' },
+  SPHERICAL: { tr: 'Küre', en: 'Spherical' },
+  INVSPHERICAL: { tr: 'Ters küre', en: 'Inverted spherical' },
+  HEMISPHERICAL: { tr: 'Yarım küre', en: 'Hemispherical' },
+  INVHEMISPHERICAL: { tr: 'Ters yarım küre', en: 'Inverted hemispherical' },
+  CURVED: { tr: 'Eğri', en: 'Curved' },
+  INVCURVED: { tr: 'Ters eğri', en: 'Inverted curved' },
 };
 
 /** Degradenin rengi: gerçek renk olduğu gibi (açık zeminde beyaz uç da beyazdır), ACI ekran paletinden. */

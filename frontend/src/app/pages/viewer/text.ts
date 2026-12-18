@@ -1,4 +1,5 @@
 import { DxfEntity, DxfFonts, DxfTextSpan } from '../../core/models';
+import { tv } from './texts';
 
 /** MTEXT satır aralığı: taban çizgileri arasında yazı yüksekliğinin 5/3'ü (AutoCAD varsayılanı). */
 export const LINE_SPACING = 5 / 3;
@@ -149,10 +150,10 @@ function shxPath(face: ShxFace, text: string): Path2D {
 
 /** Bilgi panelindeki yazı tipi: SHX yazı tipi sunucuda yoksa yerine çizilen (yedek) ya da varsayılan. */
 export function fontLabel(font?: string | null): string {
-  if (!font) return 'Varsayılan';
+  if (!font) return tv('fontDefault');
   const face = shxFace(font);
-  if (!face) return /\.shx$/i.test(font) ? `${font} (sunucuda yok, varsayılanla çizildi)` : font;
-  return face.file ? `${font} (sunucuda yok, yerine ${face.file})` : font;
+  if (!face) return /\.shx$/i.test(font) ? tv('fontMissing', { font }) : font;
+  return face.file ? tv('fontSubstitute', { font, file: face.file }) : font;
 }
 
 /** Yazının genişliği, büyük harf yüksekliği 1 iken (genişlik çarpanı ve harf aralığı hariç). */

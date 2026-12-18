@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DxfViewer.Api;
 using DxfViewer.Api.Database;
 using DxfViewer.Api.Hosting;
 using DxfViewer.Api.Services;
@@ -48,7 +49,7 @@ builder
             return new BadRequestObjectResult(
                 new
                 {
-                    message = "İstek geçersiz" + (error is null ? "." : ": " + error),
+                    message = UiText.Of("İstek geçersiz", "Invalid request") + (error is null ? "." : ": " + error),
                     status = StatusCodes.Status400BadRequest,
                 }
             );
@@ -103,6 +104,14 @@ var app = builder.Build();
 
 await DatabaseInitializer.InitializeAsync(app.Services);
 
+// İsteğin dili: hata ve uyarı iletileri arayüzün gönderdiği Accept-Language başlığındaki dilde yazılır (UiText).
+app.Use(
+    async (ctx, next) =>
+    {
+        UiText.English = UiText.PrefersEnglish(ctx.Request.Headers.AcceptLanguage);
+        await next();
+    }
+);
 app.UseExceptionHandler();
 app.Use(
     async (ctx, next) =>
@@ -123,7 +132,13 @@ app.Use(
         {
             ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
             await ctx.Response.WriteAsJsonAsync(
-                new { message = "İstek reddedildi: yalnızca DXF Görüntüleyici arayüzünden yapılabilir." }
+                new
+                {
+                    message = UiText.Of(
+                        "İstek reddedildi: yalnızca DXF Görüntüleyici arayüzünden yapılabilir.",
+                        "Request refused: it can only be made from the DXF Viewer interface."
+                    ),
+                }
             );
             return;
         }
@@ -142,7 +157,7 @@ app.MapFallback(async ctx =>
     if (ctx.Request.Path.StartsWithSegments("/api"))
     {
         ctx.Response.StatusCode = StatusCodes.Status404NotFound;
-        await ctx.Response.WriteAsJsonAsync(new { message = "Uç nokta bulunamadı." });
+        await ctx.Response.WriteAsJsonAsync(new { message = UiText.Of("Uç nokta bulunamadı.", "Endpoint not found.") });
         return;
     }
     var index = Path.Combine(app.Environment.WebRootPath ?? "", "index.html");
@@ -155,7 +170,10 @@ app.MapFallback(async ctx =>
     {
         ctx.Response.StatusCode = StatusCodes.Status404NotFound;
         await ctx.Response.WriteAsync(
-            "Arayüz derlenmemiş. 'frontend' klasöründe 'npm run build' çalıştırın veya geliştirme sunucusunu kullanın."
+            UiText.Of(
+                "Arayüz derlenmemiş. 'frontend' klasöründe 'npm run build' çalıştırın veya geliştirme sunucusunu kullanın.",
+                "The interface has not been built. Run 'npm run build' in the 'frontend' folder or use the development server."
+            )
         );
     }
 });
